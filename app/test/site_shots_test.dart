@@ -65,7 +65,7 @@ Future<void> _font(String family, List<String> files) async {
 void main() {
   final dir = Platform.environment['SITE_SHOTS'];
   // SITE_SHOTS_ONLY=friction-phone-en-light,report: only names that start with one of these
-  // STORE_SHOTS=1: store screenshot sizes instead (iPhone 6.9 inch, iPad 13 inch, Android phone)
+  // STORE_SHOTS=1: store screenshot sizes instead (iPhone 6.3 inch, iPad 13 inch, Android phone)
   final store = Platform.environment['STORE_SHOTS'] != null;
   final only = Platform.environment['SITE_SHOTS_ONLY']?.split(',');
   testWidgets('SITE-SHOT landing page screenshots', (tester) async {
@@ -200,7 +200,7 @@ void main() {
         const keep = {'friction', 'network', 'pump', 'gas', 'tank', 'report'};
         for (final (name, home, act) in [('home', () => const HomePage(), null), ...pages.where((p) => keep.contains(p.$1))]) {
           for (final (dev, size, dpr) in const [
-            ('iphone', Size(440, 956), 3.0),
+            ('iphone', Size(402, 874), 3.0),
             ('ipad', Size(1032, 1376), 2.0),
             ('android', Size(432, 768), 2.5),
             ('tab7', Size(612, 1088), 2.0),

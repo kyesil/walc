@@ -1,6 +1,6 @@
 # App Store
 
-Category: Utilities, second category Productivity. Price: free. Support URL: https://github.com/kyesil/walc/issues. Marketing URL: https://walc.yesil.dev. Privacy policy: https://walc.yesil.dev/privacy/
+Category: Utilities, second category Productivity. Price: free. Support URL: https://walc.yesil.dev/ (the GitHub issues page once the repository is public). Marketing URL: https://walc.yesil.dev. Privacy policy: https://walc.yesil.dev/privacy/
 
 The iOS app does not show the donation link (App Review guideline 3.1.1).
 
@@ -12,7 +12,7 @@ The iOS app does not show the donation link (App Review guideline 3.1.1).
 
 **Keywords (100):** pipe,pump,flow,pressure,friction,loss,hydraulic,epanet,network,gas,tank,channel,npsh,engineer,hvac
 
-**Promotional text (170):** Build a pipeline, draw a network or pick a pump, and see the pressure losses at once. Free, no ads, works without a connection.
+**Promotional text (170):** Build a pipeline, draw a network or pick a pump, and see the pressure losses at once. No ads, works without a connection.
 
 **Description:** the full description in [en.md](en.md), with "phone" read as "device".
 
@@ -24,13 +24,13 @@ The iOS app does not show the donation link (App Review guideline 3.1.1).
 
 **Anahtar kelimeler (100):** boru,pompa,debi,basınç,sürtünme,kayıp,hidrolik,epanet,şebeke,gaz,tank,kanal,npsh,tesisat,mühendis
 
-**Tanıtım metni (170):** Boru hattını kurun, şebeke çizin veya pompa seçin, basınç kayıplarını anında görün. Ücretsiz, reklamsız, internetsiz çalışır.
+**Tanıtım metni (170):** Boru hattını kurun, şebeke çizin veya pompa seçin, basınç kayıplarını anında görün. Reklamsız, internetsiz çalışır.
 
 **Açıklama:** [tr.md](tr.md) dosyasındaki tam açıklama; "telefonunuzda veya tabletinizde" yerine "cihazınızda".
 
 ## App privacy
 
-Collected only when the user creates an account, linked to the user, for app functionality, never for tracking: name, email address, user content (projects). The IP address is kept in the security log.
+Collected only when the user creates an account, linked to the user, for app functionality, never for tracking: name, email address, user ID, other user content (projects), other data (the IP address in the security log).
 
 ## Notes for review
 
