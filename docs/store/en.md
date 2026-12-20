@@ -2,7 +2,7 @@
 
 **Name (30 characters at most):** Walculator: Pipe and Pump
 
-**Short description (80 characters at most):** Pipe, pump, gas, channel and tank calculations. Free, no ads, works offline.
+**Short description (80 characters at most):** Pipe, pump, gas, channel and tank calculations that work offline.
 
 **Full description**
 

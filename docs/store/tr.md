@@ -2,7 +2,7 @@
 
 **Ad (en çok 30 karakter):** Walculator: Boru ve Pompa
 
-**Kısa açıklama (en çok 80 karakter):** Boru, pompa, gaz, kanal ve tank hesapları. Ücretsiz, reklamsız, çevrimdışı.
+**Kısa açıklama (en çok 80 karakter):** Boru, pompa, gaz, kanal ve tank hesapları. İnternetsiz de çalışır.
 
 **Tam açıklama**
 
