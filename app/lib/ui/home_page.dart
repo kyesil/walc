@@ -1,7 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/app_info.dart';
 import '../core/model.dart';
 import '../data/store.dart';
 import '../modules/registry.dart';
@@ -10,6 +9,7 @@ import 'about_page.dart';
 import 'common.dart';
 import 'module_scaffold.dart';
 import 'help_page.dart';
+import 'logo.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
 
@@ -191,29 +191,7 @@ class _HomePageState extends State<HomePage> {
       final showProjects = wide || _tab == 0;
       return Scaffold(
         appBar: AppBar(
-          title: Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(9)),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final w in const [19.0, 13.4, 7.7])
-                    Container(
-                      width: w,
-                      height: 4.9,
-                      margin: const EdgeInsets.symmetric(vertical: .85),
-                      decoration: BoxDecoration(color: cs.onPrimary, borderRadius: BorderRadius.circular(2.5)),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Flexible(child: Text(appName, overflow: TextOverflow.ellipsis)),
-          ]),
+          title: const WalcLogo(height: 34),
           actions: [
             if (store.loggedIn)
               IconButton(
@@ -417,7 +395,7 @@ class _ToolsPanel extends StatelessWidget {
             decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(11)),
             child: Icon(Icons.info_outline, color: cs.onSurfaceVariant, size: 22),
           ),
-          title: t('Hakkında ve destek', 'About and support'),
+          title: t('Hakkında', 'About'),
           sub: compact ? null : t('Sürüm, kaynak kodu, lisans, destek ol', 'Version, source code, license, support'),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPage()))),
       if (samples.isNotEmpty && store.canCreate) ...[

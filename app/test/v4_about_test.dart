@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,14 @@ void main() {
       expect(find.text(s), findsOneWidget, reason: s);
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('iOS: bağış bağlantısı gösterilmez', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await _pump(tester, const Locale('tr'), const Size(390, 1200));
+    expect(find.text('Destek ol'), findsNothing);
+    expect(find.text('Kaynak kodu'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('EN: bağlantı açılamazsa adres panoya kopyalanır', (tester) async {

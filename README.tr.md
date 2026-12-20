@@ -1,5 +1,10 @@
 # Walculator
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+  <img src="docs/brand/logo.svg" width="360" alt="Walculator logo">
+</picture>
+
 Boru, pompa, gaz hattı, kanal ve tank için ücretsiz, açık kaynak akışkan hesapları. Tarayıcıda ve Android'de çalışır (iOS kodu var, henüz derlenmedi). Hesaplar cihazınızda yapılır; kurulu uygulama internet istemez. Reklam ve izleme yok. Türkçe ve İngilizce.
 
 **[Tanıtım ve canlı demo](https://walc.yesil.dev)** · **[Uygulamayı aç](https://walc.yesil.dev/app/)** · **[Destek ol](https://walc.yesil.dev/donate?from=site)** · [English](README.md)

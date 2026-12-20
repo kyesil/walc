@@ -32,8 +32,11 @@ function secret() {
 
 const b64 = (v) => Buffer.from(v).toString('base64url');
 
-function signToken(userId) {
-  const body = b64(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + TOKEN_DAYS * 86400 }));
+// Jeton şifre özetine bağlıdır: şifre değişince eski oturumlar geçersiz olur.
+const passMark = (u) => crypto.createHash('sha256').update(u.pass_hash).digest('base64url').slice(0, 16);
+
+function signToken(u) {
+  const body = b64(JSON.stringify({ sub: u.id, pm: passMark(u), exp: Math.floor(Date.now() / 1000) + TOKEN_DAYS * 86400 }));
   const head = b64(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const sig = crypto.createHmac('sha256', secret()).update(`${head}.${body}`).digest('base64url');
   return `${head}.${body}.${sig}`;
@@ -47,7 +50,7 @@ function verifyToken(token) {
   if (good.length !== given.length || !crypto.timingSafeEqual(good, given)) return null;
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString());
-    return p.exp > Date.now() / 1000 ? p.sub : null;
+    return p.exp > Date.now() / 1000 ? p : null;
   } catch {
     return null;
   }
@@ -108,10 +111,10 @@ async function log(q, ctx, action, entity, entityId, meta) {
 
 async function requireUser(q, ctx) {
   const m = /^Bearer (.+)$/.exec(ctx.req.headers.authorization || '');
-  const id = m && verifyToken(m[1]);
-  if (!id) fail(401, 'unauthorized');
-  const [u] = await q(`select * from users where id = $1`, [id]);
-  if (!u) fail(401, 'unauthorized');
+  const t = m && verifyToken(m[1]);
+  if (!t) fail(401, 'unauthorized');
+  const [u] = await q(`select * from users where id = $1`, [t.sub]);
+  if (!u || t.pm !== passMark(u)) fail(401, 'unauthorized');
   if (u.disabled) fail(403, 'disabled');
   ctx.user = u;
   return u;
@@ -137,6 +140,55 @@ const myWorkspaces = (q, userId) =>
     [userId],
   );
 
+async function personalWorkspace(q, u) {
+  const wsId = crypto.randomUUID();
+  await q(`insert into workspaces (id, name, created_by) values ($1,$2,$3)`, [
+    wsId, u.name || u.email.split('@')[0], u.id,
+  ]);
+  await q(`insert into members (workspace_id, user_id, role) values ($1,$2,'owner')`, [wsId, u.id]);
+}
+
+// ---------- sistem yöneticisi ----------
+
+/**
+ * ADMIN_EMAIL / ADMIN_PASSWORD ile tanımlı yöneticiyi her başlangıçta veritabanıyla eşitler.
+ * Hesap yoksa açar; varsa yetkisini ve şifresini ortam değişkenine göre düzeltir.
+ */
+async function ensureAdmin(q) {
+  const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const pass = process.env.ADMIN_PASSWORD || '';
+  if (!email && !pass) return;
+  if (!/^\S+@\S+\.\S+$/.test(email) || pass.length < 12 || pass.length > 200) {
+    console.error('Yönetici tanımlanmadı: ADMIN_EMAIL geçerli, ADMIN_PASSWORD 12-200 karakter olmalı');
+    return;
+  }
+  const [u] = await q(`select * from users where email = $1`, [email]);
+  if (!u) {
+    const [made] = await q(
+      `insert into users (id, email, pass_hash, is_admin) values ($1,$2,$3,true)
+       on conflict (email) do nothing returning *`,
+      [crypto.randomUUID(), email, await hashPassword(pass)],
+    );
+    if (made) await personalWorkspace(q, made); // yoksa aynı anda açılan başka bir örnek oluşturmuştur
+    return;
+  }
+  const same = await checkPassword(pass, u.pass_hash);
+  if (same && u.is_admin && !u.disabled) return;
+  await q(`update users set is_admin = true, disabled = false, pass_hash = $2 where id = $1`, [
+    u.id, same ? u.pass_hash : await hashPassword(pass),
+  ]);
+}
+
+let adminReady;
+async function boot() {
+  const q = await db();
+  await (adminReady ??= ensureAdmin(q).catch((e) => {
+    adminReady = undefined;
+    throw e;
+  }));
+  return q;
+}
+
 // ---------- uç noktalar ----------
 
 const routes = [];
@@ -148,17 +200,25 @@ const route = (method, pattern, handler) => {
   routes.push({ method, re, keys, handler });
 };
 
-route('GET', '/health', async (q) => {
+// Veritabanı açılmasa da yanıt verir; eksik ayarın yalnız adını söyler.
+async function health() {
   const t0 = Date.now();
   let dbOk = true;
   try {
-    await q('select 1');
-  } catch {
+    await (await boot())('select 1');
+  } catch (e) {
+    console.error('health', e);
     dbOk = false;
   }
+  const env = process.env;
+  const missing = [
+    !env.DATABASE_URL && !env.POSTGRES_URL && 'DATABASE_URL',
+    !env.JWT_SECRET && 'JWT_SECRET',
+  ].filter(Boolean);
   return {
-    ok: dbOk,
+    ok: dbOk && !(env.VERCEL && missing.length),
     db: dbOk ? 'up' : 'down',
+    missing,
     dbLatencyMs: Date.now() - t0,
     version: VERSION,
     commit: (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7) || null,
@@ -167,7 +227,7 @@ route('GET', '/health', async (q) => {
     uptimeSec: Math.round((Date.now() - started) / 1000),
     time: new Date().toISOString(),
   };
-});
+}
 
 route('POST', '/v1/auth/register', async (q, ctx) => {
   const b = await readBody(ctx.req);
@@ -178,22 +238,17 @@ route('POST', '/v1/auth/register', async (q, ctx) => {
   if (pass.length < 8 || pass.length > 200) fail(400, 'weak_password');
   const [exists] = await q(`select 1 as x from users where email = $1`, [email]);
   if (exists) fail(409, 'email_taken');
-  const [{ n }] = await q(`select count(*)::int as n from users`);
   const id = crypto.randomUUID();
-  // İlk kayıt olan kullanıcı sistem yöneticisidir.
+  // Kayıtla yönetici olunmaz; yönetici ortam değişkeninden gelir (ensureAdmin).
   const [u] = await q(
-    `insert into users (id, email, name, pass_hash, is_admin, last_login_at)
-     values ($1,$2,$3,$4,$5, now()) returning *`,
-    [id, email, name, await hashPassword(pass), n === 0],
+    `insert into users (id, email, name, pass_hash, last_login_at)
+     values ($1,$2,$3,$4, now()) returning *`,
+    [id, email, name, await hashPassword(pass)],
   );
-  const wsId = crypto.randomUUID();
-  await q(`insert into workspaces (id, name, created_by) values ($1,$2,$3)`, [
-    wsId, name || email.split('@')[0], id,
-  ]);
-  await q(`insert into members (workspace_id, user_id, role) values ($1,$2,'owner')`, [wsId, id]);
+  await personalWorkspace(q, u);
   ctx.user = u;
   await log(q, ctx, 'auth.register', 'user', id);
-  return { token: signToken(id), user: userOut(u) };
+  return { token: signToken(u), user: userOut(u) };
 });
 
 route('POST', '/v1/auth/login', async (q, ctx) => {
@@ -208,7 +263,7 @@ route('POST', '/v1/auth/login', async (q, ctx) => {
   await q(`update users set last_login_at = now() where id = $1`, [u.id]);
   ctx.user = u;
   await log(q, ctx, 'auth.login', 'user', u.id);
-  return { token: signToken(u.id), user: userOut(u) };
+  return { token: signToken(u), user: userOut(u) };
 });
 
 route('GET', '/v1/me', async (q, ctx) => {
@@ -446,14 +501,14 @@ route('GET', '/v1/admin/logs', async (q, ctx) => {
 // ---------- giriş noktası ----------
 
 /** Destek sayfası. Uygulama ve site /donate?from=app|site adresine bağlanır. */
-const DONATE_URL = process.env.DONATE_URL || 'https://kreosus.com/yesil/';
+const donateUrl = () => process.env.DONATE_URL || 'https://kreosus.com/yesil/';
 
 export default async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
   if (/^(\/api)?\/donate\/?$/.test(url.pathname)) {
     const from = url.searchParams.get('from');
     console.log(`donate from=${from === 'app' || from === 'site' ? from : 'other'}`);
-    res.writeHead(302, { location: DONATE_URL, 'cache-control': 'no-store' });
+    res.writeHead(302, { location: donateUrl(), 'cache-control': 'no-store' });
     return res.end();
   }
   const path = url.pathname.replace(/^\/api/, '').replace(/\/+$/, '') || '/';
@@ -477,12 +532,13 @@ export default async function handler(req, res) {
     ip: String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim(),
   };
   try {
+    if (req.method === 'GET' && path === '/health') return send(200, await health());
     for (const r of routes) {
       if (r.method !== req.method) continue;
       const m = r.re.exec(path);
       if (!m) continue;
       const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
-      return send(200, await r.handler(await db(), ctx, params));
+      return send(200, await r.handler(await boot(), ctx, params));
     }
     send(404, { error: 'not_found' });
   } catch (e) {

@@ -48,7 +48,7 @@ label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
 .login { min-height: 100%; display: grid; place-items: center; padding: 20px; }
 .login form { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 28px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
-.logo { width: 32px; height: 32px; border-radius: 8px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-weight: 800; }
+.logo { width: 150px; height: 30px; flex: none; }
 .login .brand { margin-bottom: 20px; }
 .login button { width: 100%; min-height: 44px; }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -5,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/app_info.dart';
 import '../engine/epanet_license.dart';
 import 'common.dart';
+import 'logo.dart';
 
 /// Bağlantıyı tarayıcıda açar; açılamazsa adresi panoya kopyalayıp söyler.
 Future<void> openLink(BuildContext context, String url) async {
@@ -53,7 +55,7 @@ class AboutPage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
-                const Text(appName, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+                const Align(alignment: Alignment.centerLeft, child: WalcLogo(height: 48)),
                 const SizedBox(height: 2),
                 Text(t('Sürüm $appVersion', 'Version $appVersion'), style: soft),
                 const SizedBox(height: 12),
@@ -65,27 +67,30 @@ class AboutPage extends StatelessWidget {
                   style: const TextStyle(fontSize: 15, height: 1.45),
                 ),
                 const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(
-                        t(
-                          'Uygulama ücretsiz ve reklamsız. Beğendiysen geliştirilmesine destek olabilirsin.',
-                          'The app is free and has no ads. If you like it, you can support its development.',
+                // App Store kuralı 3.1.1: iOS uygulamasında dışarıya bağış bağlantısı gösterilmez.
+                if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(
+                          t(
+                            'Uygulama ücretsiz ve reklamsız. Beğendiysen geliştirilmesine destek olabilirsin.',
+                            'The app is free and has no ads. If you like it, you can support its development.',
+                          ),
+                          style: soft,
                         ),
-                        style: soft,
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => openLink(context, donateUrl),
-                        icon: const Icon(Icons.favorite, size: 18, color: Color(0xFFE0245E)),
-                        label: Text(t('Destek ol', 'Support')),
-                      ),
-                    ]),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => openLink(context, donateUrl),
+                          icon: const Icon(Icons.favorite, size: 18, color: Color(0xFFE0245E)),
+                          label: Text(t('Destek ol', 'Support')),
+                        ),
+                      ]),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                ],
                 Card(
                   clipBehavior: Clip.antiAlias,
                   child: Column(children: [

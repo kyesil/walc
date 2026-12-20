@@ -1,4 +1,5 @@
 // Yerel sunucu: dist/ statik + /api (gömülü PGlite veya DATABASE_URL).
+// .env varsa okunur.
 // Kullanım: npm run build && npm run dev   →  http://localhost:3000
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -33,6 +34,7 @@ export function start(port = Number(process.env.PORT) || 3000) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
   const s = await start();
   console.log(`Walculator: http://localhost:${s.address().port}  (panel: /panel/, api: /api/health)`);
 }

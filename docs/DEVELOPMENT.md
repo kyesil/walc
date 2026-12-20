@@ -27,10 +27,10 @@ Run the two `node` commands from the repository root.
 ## Deploy to Vercel
 
 1. Create a project from this repository. `vercel.json` defines the build, which downloads Flutter the first time.
-2. Add Postgres (Neon) under Storage. `DATABASE_URL` is set for you and the schema is created on the first request.
+2. Set `DATABASE_URL` to any PostgreSQL server. The API uses the standard protocol through `pg`, and the schema is created on the first request. With a hosted database, use its pooled connection string.
 3. Add `JWT_SECRET`, a long random value (see `.env.example`). `DONATE_URL` is optional and sets where `/donate` leads.
-4. Connect your domain. If it is not `walc.yesil.dev`, change `siteUrl` in `app_info.dart`.
-5. **Register your own account at once: the first account becomes the system administrator.**
+4. Add `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12 characters or more). This account becomes the system administrator. Nobody becomes one by registering. To change the password, change the variable and redeploy; old sessions end.
+5. Connect your domain. If it is not `walc.yesil.dev`, change `siteUrl` in `app_info.dart`.
 
 On any other host, always set `JWT_SECRET`. Without it the server makes a random key at each start and everyone is signed out when it restarts.
 

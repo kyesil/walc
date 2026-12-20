@@ -1,4 +1,6 @@
 // Walculator yönetim paneli — bağımlılıksız tek sayfa uygulama.
+import { logo } from './logo.js';
+
 const TR = (navigator.language || 'en').toLowerCase().startsWith('tr');
 document.documentElement.lang = TR ? 'tr' : 'en';
 const t = (tr, en) => (TR ? tr : en);
@@ -83,7 +85,7 @@ const PAGES = [
 function renderLogin(error) {
   $app.innerHTML = `
   <div class="login"><form id="f" novalidate>
-    <div class="brand"><div class="logo">W</div>Walculator Panel</div>
+    <div class="brand">${logo('logo')} Panel</div>
     <div class="field"><label for="email">${t('E-posta', 'Email')}</label>
       <input id="email" type="email" autocomplete="username" required></div>
     <div class="field"><label for="pass">${t('Şifre', 'Password')}</label>
@@ -91,8 +93,8 @@ function renderLogin(error) {
     <p class="error" role="alert" ${error ? '' : 'hidden'}>${esc(error || '')}</p>
     <button class="primary" type="submit">${t('Giriş yap', 'Sign in')}</button>
     <p class="muted" style="margin-top:14px;font-size:13px">${t(
-      'Hesaplar Walculator uygulamasından oluşturulur. İlk kayıt olan kullanıcı sistem yöneticisidir.',
-      'Accounts are created in the Walculator app. The first registered user is the system administrator.')}</p>
+      'Hesaplar Walculator uygulamasından oluşturulur. Sistem yöneticisi sunucu ayarlarında tanımlanır.',
+      'Accounts are created in the Walculator app. The system administrator is set in the server settings.')}</p>
   </form></div>`;
   const f = document.getElementById('f');
   f.addEventListener('submit', async (ev) => {
@@ -118,7 +120,7 @@ function shell(page, html) {
   $app.innerHTML = `
   <div class="shell">
     <nav class="side" aria-label="${t('Ana menü', 'Main menu')}">
-      <div class="brand"><div class="logo">W</div><span>Walculator</span></div>
+      <div class="brand">${logo('logo')}</div>
       ${pages.map((p) => `<a class="nav" href="#/${p.id}" ${p.id === page ? 'aria-current="page"' : ''} title="${esc(p.label)}">${ICONS[p.id]}<span>${esc(p.label)}</span></a>`).join('')}
       <div class="spacer"></div>
       <div class="who">${esc(state.me.name || '')}<br>${esc(state.me.email)}${state.me.isAdmin ? `<br><span class="badge ok">${t('Sistem yöneticisi', 'System admin')}</span>` : ''}</div>

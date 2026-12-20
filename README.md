@@ -1,5 +1,10 @@
 # Walculator
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+  <img src="docs/brand/logo.svg" width="360" alt="Walculator logo">
+</picture>
+
 Free, open-source fluid calculations for pipes, pumps, gas lines, channels and tanks. Runs in the browser and on Android (iOS code is included but not built yet). Everything is calculated on your device; the installed app needs no connection. No ads, no tracking. Turkish and English.
 
 **[Website and live demo](https://walc.yesil.dev)** · **[Open the app](https://walc.yesil.dev/app/)** · **[Support](https://walc.yesil.dev/donate?from=site)** · [Türkçe](README.tr.md)

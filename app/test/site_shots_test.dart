@@ -22,6 +22,7 @@ import 'package:walc/modules/pump/pump_data.dart';
 import 'package:walc/modules/pump/pump_doc.dart';
 import 'package:walc/modules/registry.dart';
 import 'package:walc/ui/common.dart';
+import 'package:walc/ui/home_page.dart';
 import 'package:walc/ui/report_page.dart';
 
 /// Runs every INP once with the real engine and remembers the answer, so the page gets its
@@ -64,10 +65,13 @@ Future<void> _font(String family, List<String> files) async {
 void main() {
   final dir = Platform.environment['SITE_SHOTS'];
   // SITE_SHOTS_ONLY=friction-phone-en-light,report: only names that start with one of these
+  // STORE_SHOTS=1: store screenshot sizes instead (iPhone 6.9 inch, iPad 13 inch, Android phone)
+  final store = Platform.environment['STORE_SHOTS'] != null;
   final only = Platform.environment['SITE_SHOTS_ONLY']?.split(',');
   testWidgets('SITE-SHOT landing page screenshots', (tester) async {
     if (dir == null) return;
     Directory(dir).createSync(recursive: true);
+    debugDisableShadows = false; // gerçek gölge; testin siyah çerçevesi değil
     late _Recorded engine;
     await tester.runAsync(() async {
       engine = _Recorded(await Epanet.instance());
@@ -192,6 +196,19 @@ void main() {
         ('db', () => page('db'), null),
         ('report', () => ReportPage(friction.id), null),
       ];
+      if (store) {
+        const keep = {'friction', 'network', 'pump', 'gas', 'tank', 'report'};
+        for (final (name, home, act) in [('home', () => const HomePage(), null), ...pages.where((p) => keep.contains(p.$1))]) {
+          for (final (dev, size, dpr) in const [
+            ('iphone', Size(440, 956), 3.0),
+            ('ipad', Size(1032, 1376), 2.0),
+            ('android', Size(432, 864), 2.5),
+          ]) {
+            await shot('$name-$dev-$lang', size, dpr, Brightness.light, home, act: act);
+          }
+        }
+        continue;
+      }
       for (final b in const [Brightness.light, Brightness.dark]) {
         final th = b == Brightness.dark ? 'dark' : 'light';
         for (final (name, home, act) in pages) {
@@ -200,6 +217,7 @@ void main() {
         }
       }
     }
+    debugDisableShadows = true;
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
     tester.view.reset();

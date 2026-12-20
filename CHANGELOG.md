@@ -9,4 +9,4 @@ First public version.
 - PDF, Excel and CSV export; INP import and export
 - Optional account for sync and team workspaces, with account deletion
 - Turkish and English, metric and US units, light and dark theme
-- Android and web
+- Android, iOS and web

@@ -1,5 +1,5 @@
 // Veritabanı katmanı.
-// Üretim: Postgres (Vercel/Neon) — DATABASE_URL veya POSTGRES_URL.
+// Üretim: herhangi bir PostgreSQL sunucusu, standart protokolle (pg) — DATABASE_URL veya POSTGRES_URL.
 // Yerel geliştirme: DATABASE_URL yoksa gömülü PGlite (kurulum gerektirmez).
 
 const SCHEMA = [
@@ -65,10 +65,21 @@ export function db() {
 async function init() {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   let q;
+  let setup = async () => { for (const s of SCHEMA) await q(s); };
   if (url) {
-    const { neon } = await import('@neondatabase/serverless');
-    const sql = neon(url);
-    q = (text, params = []) => sql.query(text, params);
+    const { default: pg } = await import('pg');
+    const pool = new pg.Pool({
+      // pg, sslmode=require için sertifikayı zaten doğrular; adını açıkça koymak uyarıyı önler.
+      connectionString: url.replace(/([?&]sslmode=)require(?=&|$)/, '$1verify-full'),
+      max: 5,
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 10_000,
+    });
+    // Boştaki bağlantı koparsa süreç düşmesin; havuz sonraki istekte yenisini açar.
+    pool.on('error', (e) => console.error('db pool', e.message));
+    q = async (text, params = []) => (await pool.query(text, params)).rows;
+    // Tek çağrıda giden deyimler tek işlemdir; kilit, aynı anda açılan iki örneği sıraya sokar.
+    setup = () => pool.query(['select pg_advisory_xact_lock(7461)', ...SCHEMA].join(';\n'));
   } else {
     if (process.env.VERCEL) throw new Error('DATABASE_URL tanımlı değil');
     const mod = '@electric-sql/pglite'; // yalnızca yerelde; paketlemeye girmesin
@@ -78,6 +89,6 @@ async function init() {
   }
   // Şema bir kez kurulur; sonraki soğuk başlangıçlar tek sorguyla geçer.
   const [m] = await q(`select to_regclass('schema_meta') as t`);
-  if (!m?.t) for (const s of SCHEMA) await q(s);
+  if (!m?.t) await setup();
   return q;
 }

@@ -1,6 +1,7 @@
 // The page as a template: every sentence in English and Turkish, every demo number a value from the
 // engine run (tools/data.mjs). tools/build.mjs writes it to site/index.html.
 // Edit here, never in index.html.
+import { logo } from './logo.mjs';
 import { readFileSync } from 'node:fs';
 import { BANDS, band, drawNetwork, num } from '../assets/demo/view.js';
 import { DEMANDS, M_TO_BAR, MAINS, SPEEDS } from '../assets/demo/model.js';
@@ -168,7 +169,7 @@ ${head(at)}
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     ${t('a', 'class="skip-link" href="#top"', 'Skip to content', 'İçeriğe geç')}
-    <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>Walculator</a>
+    <a class="nav__logo" href="#top">${logo('walc-logo')}</a>
     <nav class="nav__links" ${at('aria-label', 'Main', 'Ana menü')}>
       ${nav.map(([id, en, tr]) => `<div class="nav__item">${t('a', `class="nav__link" href="#${id}"`, en, tr)}</div>`).join('\n      ')}
     </nav>
@@ -384,7 +385,7 @@ ${head(at)}
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>Walculator</a>
+          <a class="nav__logo" href="#top">${logo('walc-logo')}</a>
           ${t('p', 'class="footer__lede"', 'Pipe, pump, gas, channel and tank calculations.', 'Boru, pompa, gaz, kanal ve tank hesapları.')}
         </div>
         <div class="span-2 start-7 footer__col">${t('h3', '', 'App', 'Uygulama')}<ul><li>${t('a', 'href="#demo"', 'Demo', 'Demo')}</li><li>${t('a', 'href="#modules"', 'Modules', 'Modüller')}</li><li>${t('a', 'href="#checks"', 'Checks', 'Doğrulama')}</li></ul></div>

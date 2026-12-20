@@ -1,10 +1,15 @@
-// API uçtan uca testi: bellek içi PGlite ile gerçek HTTP üzerinden.
+// API uçtan uca testi: gerçek HTTP üzerinden. Varsayılan bellek içi PGlite;
+// TEST_DATABASE_URL (boş bir veritabanı) verilirse standart PostgreSQL bağlantısı sınanır.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 delete process.env.DATABASE_URL;
 delete process.env.POSTGRES_URL;
+if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+process.env.ADMIN_EMAIL = 'Admin@Example.com';
+process.env.ADMIN_PASSWORD = 'yonetici-sifre-1';
 process.env.PGLITE_DIR = ''; // bellek içi
+process.env.JWT_SECRET = 'test';
 const { start } = await import('./dev.mjs');
 const server = await start(0);
 const base = `http://localhost:${server.address().port}/api`;
@@ -24,13 +29,15 @@ try {
   let r = await call('GET', '/health');
   assert.equal(r.status, 200); assert.equal(r.body.db, 'up'); step('health');
 
-  r = await call('POST', '/v1/auth/register', { email: 'Admin@Example.com', password: 'sifre12345', name: 'Yönetici' });
+  r = await call('POST', '/v1/auth/register', { email: 'admin@example.com', password: 'sifre12345' });
+  assert.equal(r.status, 409);
+  r = await call('POST', '/v1/auth/login', { email: 'admin@example.com', password: 'yonetici-sifre-1' });
   assert.equal(r.status, 200); assert.equal(r.body.user.isAdmin, true);
-  const admin = r.body.token; step('ilk kullanıcı yönetici olur');
+  const admin = r.body.token; step('yönetici ortam değişkeninden gelir');
 
   r = await call('POST', '/v1/auth/register', { email: 'saha@example.com', password: 'sifre12345', name: 'Saha' });
   assert.equal(r.body.user.isAdmin, false);
-  const field = r.body.token; step('ikinci kullanıcı normal');
+  const field = r.body.token; step('ilk kayıt olan yönetici olmaz');
 
   assert.equal((await call('POST', '/v1/auth/register', { email: 'saha@example.com', password: 'sifre12345' })).status, 409);
   assert.equal((await call('POST', '/v1/auth/register', { email: 'x@example.com', password: 'kisa' })).status, 400);
@@ -140,6 +147,21 @@ try {
   r = await call('GET', '/v1/admin/logs', null, admin);
   assert.ok(!/gecici@|ortak@/.test(JSON.stringify(r.body)));
   step('hesap silme: şifre, sahiplik, alanlar ve kayıt temizliği');
+
+  // yeniden başlatma: yeni şifre geçerli, eski şifre ve eski jeton geçersiz
+  if (process.env.DATABASE_URL) {
+    process.env.ADMIN_PASSWORD = 'yonetici-sifre-2';
+    const { default: fresh } = await import('../server/app.js?yeniden');
+    server.removeAllListeners('request');
+    server.on('request', fresh);
+    const login = (password) => call('POST', '/v1/auth/login', { email: 'admin@example.com', password });
+    assert.equal((await login('yonetici-sifre-1')).status, 401);
+    r = await login('yonetici-sifre-2');
+    assert.equal(r.body.user.isAdmin, true);
+    assert.equal((await call('GET', '/v1/me', null, admin)).status, 401);
+    assert.equal((await call('GET', '/v1/me', null, r.body.token)).status, 200);
+    step('şifre değişince eski oturum kapanır');
+  }
 
   console.log(`\n${n} adım geçti`);
 } finally {
