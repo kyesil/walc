@@ -1,0 +1,23 @@
+# Walculator
+
+> Free, GPL-3.0 application for pipe, pump and fluid calculations. Runs in a web browser, in Turkish and English.
+
+## Pages
+
+- [English](https://walc.yesil.dev/): pipe pressure drop, pump head and water networks, with a live EPANET demo
+- [Türkçe](https://walc.yesil.dev/tr/): boru basınç kaybı, pompa basma yüksekliği ve su şebekesi
+- [The app](https://walc.yesil.dev/app/)
+- [Privacy](https://walc.yesil.dev/privacy/)
+
+## Methods
+
+- Friction loss: Darcy-Weisbach; Colebrook-White friction factor in turbulent flow
+- Water networks: EPANET 2.3.5, single period or 24 hours, INP import and export
+- Pump: duty point, efficiency, NPSH, power
+- Single pipe: solves pressure drop, flow, diameter or length
+- Gas: one isothermal line, seven flow equations
+- Open channels: Manning; weirs; tank volume, filling and draining times
+
+## Limits
+
+For preliminary design. No gas networks, water hammer, two-phase flow or fire-code checks. An engineer must verify designs that affect life or property.

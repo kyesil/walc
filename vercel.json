@@ -12,6 +12,13 @@
     { "source": "/donate", "destination": "/api" },
     { "source": "/panel", "destination": "/panel/index.html" }
   ],
+  "redirects": [
+    { "source": "/", "has": [{ "type": "query", "key": "lang", "value": "tr" }], "destination": "/tr/", "permanent": true },
+    { "source": "/index.html", "destination": "/", "permanent": true },
+    { "source": "/tr", "destination": "/tr/", "permanent": true },
+    { "source": "/tr/index.html", "destination": "/tr/", "permanent": true },
+    { "source": "/privacy", "destination": "/privacy/", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/(.*)",

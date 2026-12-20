@@ -192,7 +192,6 @@ $('.loop-pause').addEventListener('click', (e) => {
   paint();
 });
 tallQuery.addEventListener('change', paint);
-document.addEventListener('langchange', paint);
 
 // the base case is in the page already; the engine loads when the demo comes near
 precomputed().then((all) => { if (!shown) { shown = { ...all.results[keyOf(BASE)], dn: BASE.dn, demand: 1 }; paint(); } }, () => {});

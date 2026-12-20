@@ -1,6 +1,6 @@
 // The page as a template: every sentence in English and Turkish, every demo number a value from the
-// engine run (tools/data.mjs). tools/build.mjs writes it to site/index.html.
-// Edit here, never in index.html.
+// engine run (tools/data.mjs). tools/build.mjs writes site/index.html (English) and site/tr/index.html
+// (Turkish): one static page per language, so both can be indexed. Edit here, never in the output.
 import { logo } from './logo.mjs';
 import { readFileSync } from 'node:fs';
 import { BANDS, band, drawNetwork, num } from '../assets/demo/view.js';
@@ -24,11 +24,12 @@ function sourceCode() {
 /** pipe sizes: outside diameter in mm (EN 10255), for the drawing to scale */
 const OUTSIDE = { 50: 60.3, 65: 76.1, 80: 88.9, 100: 114.3 };
 
-export function page(d, head) {
-  /** an element in both languages; en and tr may hold inline markup */
-  const t = (tag, attrs, en, tr) => `<${tag}${attrs ? ` ${attrs}` : ''} data-tr="${esc(tr)}">${en}</${tag}>`;
-  /** an attribute in both languages */
-  const at = (name, en, tr) => `${name}="${esc(en)}" data-tr-${name}="${esc(tr)}"`;
+export function page(d, head, lang = 'en') {
+  const pick = (en, tr) => (lang === 'tr' ? tr : en);
+  /** an element in the page's language; en and tr may hold inline markup */
+  const t = (tag, attrs, en, tr) => `<${tag}${attrs ? ` ${attrs}` : ''}>${pick(en, tr)}</${tag}>`;
+  /** an attribute in the page's language */
+  const at = (name, en, tr) => `${name}="${esc(pick(en, tr))}"`;
   const n = (x, k) => [num(x, k, 'en'), num(x, k, 'tr')];
   /** a value, written the way each language writes numbers */
   const v = (x, k, unit = '') => { const [e, r] = n(x, k); return t('span', '', `${e}${unit}`, `${r}${unit}`); };
@@ -39,32 +40,32 @@ export function page(d, head) {
   const part = n(((st[50].kwh - st[65].kwh) / (st[50].kwh - st[80].kwh)) * 100, 0);
   const APP = '/app/', SRC = 'https://github.com/kyesil/walc';
 
-  /** one screenshot in four versions; the language script swaps -en- for -tr- */
+  /** one screenshot, light and dark, in the page's language */
   const shot = (name, w, h, alt, altTr, extra = '') => `<picture>
-              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/${name}-en-${name === 'card-report' ? 'light' : 'dark'}.webp">
-              <img src="assets/screens/${name}-en-light.webp" width="${w}" height="${h}" ${alt ? at('alt', alt, altTr) : 'alt=""'}${extra}>
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/${name}-${lang}-${name === 'card-report' ? 'light' : 'dark'}.webp">
+              <img src="assets/screens/${name}-${lang}-light.webp" width="${w}" height="${h}" ${alt ? at('alt', alt, altTr) : 'alt=""'}${extra}>
             </picture>`;
   /** a hero piece: the small file on a phone, big (a file ending) above it */
   const piece = (name, w, h, big, extra) => `<picture>
-              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/${name}-en-dark-s.webp">
-              <source media="(max-width: 639px)" srcset="assets/screens/${name}-en-light-s.webp">
-              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/${name}-en-dark${big}.webp">
-              <img src="assets/screens/${name}-en-light${big}.webp" width="${w}" height="${h}" alt=""${extra}>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/${name}-${lang}-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/${name}-${lang}-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/${name}-${lang}-dark${big}.webp">
+              <img src="assets/screens/${name}-${lang}-light${big}.webp" width="${w}" height="${h}" alt=""${extra}>
             </picture>`;
   const screen = (name, alt, altTr) => `<picture>
-            <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/${name}-phone-en-dark.webp" width="390" height="720">
-            <source media="(max-width: 639px)" srcset="assets/screens/${name}-phone-en-light.webp" width="390" height="720">
-            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/${name}-desk-en-dark.webp">
-            <img src="assets/screens/${name}-desk-en-light.webp" width="1280" height="800" ${at('alt', alt, altTr)} loading="lazy">
+            <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/${name}-phone-${lang}-dark.webp" width="390" height="720">
+            <source media="(max-width: 639px)" srcset="assets/screens/${name}-phone-${lang}-light.webp" width="390" height="720">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/${name}-desk-${lang}-dark.webp">
+            <img src="assets/screens/${name}-desk-${lang}-light.webp" width="1280" height="800" ${at('alt', alt, altTr)} loading="lazy">
           </picture>`;
   const arrow = '<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
   const open = (cls) => `<a class="btn btn--primary${cls}" href="${APP}">${t('span', '', 'Open the app', 'Uygulamayı aç')}${cls.includes('xl') ? arrow : ''}</a>`;
 
   const b = d.base;
   const base = {
-    duty: `${n(b.pumpQ * 3.6, 1)[0]} m³/h, ${n(b.pumpH, 1)[0]} m`,
-    v: `${n(b.v.M, 2)[0]} m/s`, loss: `${n(b.h.M, 2)[0]} m`, tap: `${n(b.p.D * M_TO_BAR, 1)[0]} bar`,
-    kw: `${n(b.kw, 2)[0]} kW`, kwh: `${n(b.kwh, 0)[0]} kWh`,
+    duty: `${n(b.pumpQ * 3.6, 1)[lang === 'tr' ? 1 : 0]} m³/h, ${n(b.pumpH, 1)[lang === 'tr' ? 1 : 0]} m`,
+    v: `${n(b.v.M, 2)[lang === 'tr' ? 1 : 0]} m/s`, loss: `${n(b.h.M, 2)[lang === 'tr' ? 1 : 0]} m`, tap: `${n(b.p.D * M_TO_BAR, 1)[lang === 'tr' ? 1 : 0]} bar`,
+    kw: `${n(b.kw, 2)[lang === 'tr' ? 1 : 0]} kW`, kwh: `${n(b.kwh, 0)[lang === 'tr' ? 1 : 0]} kWh`,
   };
   const out = (k, en, tr) => `<li>${t('span', 'class="rows__name"', en, tr)}<output class="rows__value" data-out="${k}">${base[k]}</output></li>`;
 
@@ -157,10 +158,33 @@ export function page(d, head) {
     ['convert', 'A converter for 24 quantities', '24 büyüklük için birim çevirici', 'Type a value or a sum such as 3*25.4 and read every unit at once.', 'Bir değer veya 3*25,4 gibi bir işlem yazın, bütün birimleri bir arada okuyun.', 620, 460, 'The unit converter on pressure', 'Basınç için birim çevirici'],
   ];
 
+  const s50 = n(st[50].h, 2), s80 = n(st[80].h, 2), flow = n(d.flowH, 1);
+  // answers that stand on their own: method, inputs, result, limits (sources: hydraulics.dart, docs/VALIDATION.md, README)
+  const faq = [
+    ['How is pipe pressure drop calculated?', 'Boru basınç kaybı nasıl hesaplanır?',
+      'Walculator calculates friction in straight pipe with the Darcy-Weisbach equation. In turbulent flow the friction factor comes from Colebrook-White. Losses in elbows, valves and other fittings are calculated separately and added to the total.',
+      'Walculator düz borudaki sürtünme kaybını Darcy-Weisbach denklemiyle hesaplar. Türbülanslı akışta sürtünme katsayısı Colebrook-White denkleminden gelir. Dirsek, vana ve diğer bağlantı elemanlarının kayıpları ayrıca hesaplanıp toplama eklenir.'],
+    ['How is the required pump head calculated?', 'Pompa basma yüksekliği nasıl hesaplanır?',
+      'The required head is the elevation difference, plus the pressure difference in metres, plus the total loss in the line. The pump module then lays the pump curve over the system curve and shows the duty point, efficiency, NPSH and power.',
+      'Gereken basma yüksekliği, kot farkı, metre cinsinden basınç farkı ve hattaki toplam kaybın toplamıdır. Pompa modülü ardından pompa eğrisini sistem eğrisinin üstüne koyar; çalışma noktasını, verimi, NPSH ve gücü gösterir.'],
+    ['How much does a larger pipe reduce friction loss?', 'Boru çapı büyüyünce sürtünme kaybı ne kadar azalır?',
+      `In the example on this page, a 180 m main carries ${flow[0]} m³/h. Its friction loss is ${s50[0]} m with DN50 and ${s80[0]} m with DN80. The figures hold for this pipe and these conditions.`,
+      `Bu sayfadaki örnekte 180 m ana borudan ${flow[1]} m³/h su geçer. Sürtünme kaybı DN50 boruda ${s50[1]} m, DN80 boruda ${s80[1]} m olur. Değerler bu boru ve bu koşullar için geçerlidir.`],
+    ['Does Walculator open EPANET INP files?', 'Walculator EPANET INP dosyalarını açar mı?',
+      'Yes. Water networks with pipes, pumps, valves and tanks are solved with EPANET 2.3.5, for one moment or for 24 hours. INP files can be opened and saved.',
+      'Evet. Boru, pompa, vana ve tank içeren su şebekeleri EPANET 2.3.5 ile tek an veya 24 saat için çözülür. INP dosyaları açılır ve kaydedilir.'],
+    ['Is Walculator free, and does it need an account?', 'Walculator ücretsiz mi, hesap açmak gerekir mi?',
+      'It is free under GPL-3.0 and needs no account. Calculations run on your device and work offline once the app is installed. An account only serves to share projects with a team.',
+      'GPL-3.0 lisansıyla ücretsizdir ve hesap istemez. Hesaplar cihazınızda yapılır, uygulama kurulduktan sonra çevrimdışı da çalışır. Hesap yalnızca projeleri ekiple paylaşmak içindir.'],
+    ['What does Walculator not calculate?', 'Walculator neleri hesaplamaz?',
+      'Gas networks, water hammer, two-phase flow and fire-code compliance are outside its scope. Results are for preliminary design, and an engineer must verify designs that affect life or property.',
+      'Gaz şebekeleri, su darbesi, iki fazlı akış ve yangın yönetmeliğine uygunluk kapsam dışıdır. Sonuçlar ön tasarım içindir; can ve mal güvenliğini etkileyen tasarımları bir mühendis doğrulamalıdır.'],
+  ];
+
   const html = `<!doctype html>
 <!-- Written by site/tools/build.mjs from site/tools/page.mjs: edit there. -->
-<html lang="en" data-type="software" data-radius="soft" data-ground="sky" data-buttons="tonal" data-motion>
-${head(at)}
+<html lang="${lang}" data-type="software" data-radius="soft" data-ground="sky" data-buttons="tonal" data-motion>
+${head(lang)}
 <body>
 <!-- type: software. The palette is the product's own navy on cool white, the colours of its app.
      deal: hero triptych, nav nav-centre, close close-type, footer footer-dark, rhythm surface-pairs,
@@ -174,7 +198,7 @@ ${head(at)}
       ${nav.map(([id, en, tr]) => `<div class="nav__item">${t('a', `class="nav__link" href="#${id}"`, en, tr)}</div>`).join('\n      ')}
     </nav>
     <div class="nav__actions">
-      <button class="nav__link lang" type="button" data-lang-to ${at('aria-label', 'Türkçe', 'English')}>${t('span', '', 'TR', 'EN')}</button>
+      <a class="nav__link lang" href="${pick('/tr/', '/')}" hreflang="${pick('tr', 'en')}" lang="${pick('tr', 'en')}" data-lang-to="${pick('tr', 'en')}" aria-label="${pick('Türkçe', 'English')}">${pick('TR', 'EN')}</a>
       ${open('')}
     </div>
     <button class="nav__toggle" type="button" aria-expanded="false" ${at('aria-label', 'Menu', 'Menü')}>
@@ -187,8 +211,8 @@ ${head(at)}
   <section class="hero hero--triptych" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="span-3">
-        ${t('h1', 'id="hero-h"', 'Fluid and pipe calculator', 'Akışkan ve boru hesap uygulaması')}
-        ${t('p', 'class="hero__lead"', 'For building-services offices, pump sellers, irrigation and plant crews, and students. Networks run on EPANET 2.3.5. Free and open source.', 'Tesisat büroları, pompa satıcıları, sulama ve bakım ekipleri, öğrenciler için. Şebekeler EPANET 2.3.5 ile çözülür. Ücretsiz ve açık kaynak.')}
+        ${t('h1', 'id="hero-h"', 'Pipe friction and pump calculator', 'Boru basınç kaybı ve pompa hesabı')}
+        ${t('p', 'class="hero__lead"', 'For building-services offices, pump sellers, irrigation and plant crews, and students. Water networks run on EPANET 2.3.5. Free and open source.', 'Tesisat büroları, pompa satıcıları, sulama ve bakım ekipleri, öğrenciler için. Su şebekeleri EPANET 2.3.5 ile çözülür. Ücretsiz ve açık kaynak.')}
       </div>
       <div class="ly-collage span-6 start-4" role="img" ${at('aria-label', 'Screens of the app: a pipe line in 3D, a solved network and a pump curve', 'Uygulamadan ekranlar: üç boyutlu bir hat, çözülmüş bir şebeke ve bir pompa eğrisi')}>
         ${Object.entries(pieces).map(([k, [phone, a, r]], i) => `<div class="ly-collage__set${i ? '' : ' is-on'}"${i ? ' aria-hidden="true"' : ''}>
@@ -213,7 +237,7 @@ ${head(at)}
             ${t('legend', '', 'Main pipe', 'Ana boru')}
             <div class="seg">${Object.keys(MAINS).map((dn) => `<label><input type="radio" name="demo-dn" value="${dn}"${dn === '80' ? ' checked' : ''}><span>DN${dn}</span></label>`).join('')}</div>
           </fieldset>
-          <label class="sl" for="demo-demand"><span class="sl__t">${t('span', '', 'Water demand', 'Su talebi')}<output data-demand-out>100 %</output></span>
+          <label class="sl" for="demo-demand"><span class="sl__t">${t('span', '', 'Water demand', 'Su talebi')}<output data-demand-out>${pick('100 %', '%100')}</output></span>
             <input type="range" id="demo-demand" name="demo-demand" min="${DEMANDS[0]}" max="${DEMANDS.at(-1)}" step="0.25" value="1" style="--at:33.3%"></label>
           <fieldset>
             ${t('legend', '', 'Pump', 'Pompa')}
@@ -223,7 +247,7 @@ ${head(at)}
               <label><input type="radio" name="demo-pump" value="off">${t('span', '', 'Off', 'Kapalı')}</label>
             </div>
           </fieldset>
-          <label class="sl" for="demo-speed"><span class="sl__t">${t('span', '', 'Pump speed', 'Pompa devri')}<output data-out="speed">${n(b.speed * 100, 0)[0]} %</output></span>
+          <label class="sl" for="demo-speed"><span class="sl__t">${t('span', '', 'Pump speed', 'Pompa devri')}<output data-out="speed">${pick(`${n(b.speed * 100, 0)[0]} %`, `%${n(b.speed * 100, 0)[1]}`)}</output></span>
             <input type="range" id="demo-speed" name="demo-speed" min="${SPEEDS[0]}" max="${SPEEDS.at(-1)}" step="0.01" value="${b.speed.toFixed(2)}" disabled style="--at:${(((b.speed - SPEEDS[0]) / (SPEEDS.at(-1) - SPEEDS[0])) * 100).toFixed(1)}%"></label>
           <ul class="rows rows--spec demo__out">
             ${out('duty', 'Pump duty', 'Pompa çalışma noktası')}
@@ -235,14 +259,14 @@ ${head(at)}
           </ul>
         </div>
         <div class="span-7 demo__view">
-          <p class="demo__note" data-note data-kind="ok" role="status">Every tap has 2.0 bar or more.</p>
-          <div class="demo__net" data-net>${drawNetwork({ ...b, dn: 80 }, { lang: 'en' })}</div>
+          <p class="demo__note" data-note data-kind="ok" role="status">${pick('Every tap has 2.0 bar or more.', 'Her noktada 2,0 bar veya daha fazlası var.')}</p>
+          <div class="demo__net" data-net>${drawNetwork({ ...b, dn: 80 }, { lang })}</div>
           <ul class="demo__legend" ${at('aria-label', 'Water velocity', 'Su hızı')}>${BANDS.map(([k]) => `<li class="lg-${k}">${t('span', '', ...bandName[k])}</li>`).join('')}</ul>
           <div class="demo__foot">
-            <p data-status data-kind="first">Precomputed with EPANET 2.3.5</p>
+            <p data-status data-kind="first">${pick('Precomputed with EPANET 2.3.5', 'EPANET 2.3.5 ile önceden hesaplandı')}</p>
             ${t('p', '', `Yearly energy assumes ${num(d.hours, 0, 'en')} pump hours and ${d.eff} % pump and motor efficiency.`, `Yıllık enerji için ${num(d.hours, 0, 'tr')} saat çalışma ve %${d.eff} pompa-motor verimi varsayıldı.`)}
           </div>
-          <button class="loop-pause" type="button" aria-pressed="false" aria-label="Pause the flow"><svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2.5h2.4v9H3.5zM8.1 2.5h2.4v9H8.1z"/></svg><svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.2l7.4 4.8L4 11.8z"/></svg></button>
+          <button class="loop-pause" type="button" aria-pressed="false" ${at('aria-label', 'Pause the flow', 'Akışı durdur')}><svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2.5h2.4v9H3.5zM8.1 2.5h2.4v9H8.1z"/></svg><svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.2l7.4 4.8L4 11.8z"/></svg></button>
         </div>
       </div>
     </div>
@@ -274,7 +298,7 @@ ${head(at)}
         ${t('h2', 'id="modules-h"', 'Six calculation modules', 'Altı hesap modülü')}
       </div>
       <div class="tabs" role="tablist" ${at('aria-label', 'Modules', 'Modüller')}>
-        ${tabs.map(([id, en, tr], i) => `<button class="tab" type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''} data-tr="${esc(tr)}">${en}</button>`).join('\n        ')}
+        ${tabs.map(([id, en, tr], i) => `<button class="tab" type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}>${pick(en, tr)}</button>`).join('\n        ')}
       </div>
       ${tabs.map(([id, , , en, tr, alt, altTr], i) => `<div class="fill mod" role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}"${i ? ' hidden' : ''}>
         ${t('p', 'class="t-lead"', en, tr)}
@@ -288,7 +312,7 @@ ${head(at)}
   <section class="section" id="tools" style="--hm: 2" aria-labelledby="tools-h">
     <div class="wrap">
       <div class="section-head">
-        ${t('h2', 'id="tools-h"', 'Reports, fluid data and units', 'Raporlar, akışkan verileri ve birimler')}
+        ${t('h2', 'id="tools-h"', 'Reports, pipe and fluid data, units', 'Raporlar, boru ve akışkan verileri, birimler')}
         ${t('p', '', 'The values you look up before the calculation and the document you hand over after it.', 'Hesaptan önce baktığınız değerler ve sonra teslim ettiğiniz belge.')}
       </div>
       <div class="grid tools">
@@ -335,12 +359,26 @@ ${head(at)}
           </ul>
         </div>
         <div class="span-7 start-6">
-          ${t('h3', '', 'What the app leaves out', 'Uygulamanın kapsamadıkları')}
+          ${t('h3', '', 'What Walculator leaves out', 'Walculator neleri kapsamaz')}
           <ul class="rows limits">
             ${[['Gas networks', 'Gaz şebekeleri'], ['Water hammer', 'Su darbesi'], ['Two-phase flow', 'İki fazlı akış'], ['Fire-code compliance checks', 'Yangın yönetmeliğine uygunluk denetimi']].map(([en, tr]) => `<li>${t('span', 'class="rows__name"', en, tr)}</li>`).join('\n            ')}
           </ul>
           ${t('p', 'class="limits__end"', 'The results are for preliminary design. A responsible engineer must verify any design that affects life or property.', 'Sonuçlar ön tasarım içindir. Can ve mal güvenliğini etkileyen her tasarımı sorumlu bir mühendis doğrulamalıdır.')}
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" style="--hm: 2" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="section-head">
+        ${t('h2', 'id="faq-h"', 'Questions about the calculations', 'Hesaplarla ilgili sorular')}
+      </div>
+      <div class="grid faq">
+        ${faq.map(([qe, qt, ae, atr]) => `<article class="span-6">
+          ${t('h3', 'class="t-card"', qe, qt)}
+          ${t('p', '', ae, atr)}
+        </article>`).join('\n        ')}
       </div>
     </div>
   </section>
@@ -364,7 +402,7 @@ ${head(at)}
           <pre class="ui-code__pre"><code>${sourceCode()}</code></pre>
         </div>
         <ul class="rows">
-          <li>${t('span', 'class="rows__name"', 'Where it runs', 'Nerede çalışır')}${t('span', 'class="rows__value"', 'In the browser now', 'Şimdi tarayıcıda')}${t('p', '', 'Build Android and iOS from the source. Not tested on a real phone yet.', 'Android ve iOS kaynak koddan derlenir. Gerçek telefonda henüz denenmedi.')}</li>
+          <li>${t('span', 'class="rows__name"', 'Where it runs', 'Nerede çalışır')}${t('span', 'class="rows__value"', 'In the browser now', 'Şimdi tarayıcıda')}${t('p', '', 'The Android and iOS versions are being prepared for the stores.', 'Android ve iOS sürümleri mağazalar için hazırlanıyor.')}</li>
           <li>${t('span', 'class="rows__name"', 'Offline', 'Çevrimdışı')}${t('span', 'class="rows__value"', 'Yes, once installed', 'Evet, kurulduktan sonra')}</li>
           <li>${t('span', 'class="rows__name"', 'Your data', 'Verileriniz')}${t('span', 'class="rows__value"', 'On your device', 'Cihazınızda')}${t('p', '', 'No ads and no trackers. An account is optional, for sharing projects with a team.', 'Reklam ve izleme kodu yok. Hesap isteğe bağlıdır, projeleri ekiple paylaşmak içindir.')}</li>
         </ul>
@@ -388,7 +426,7 @@ ${head(at)}
           <a class="nav__logo" href="#top">${logo('walc-logo')}</a>
           ${t('p', 'class="footer__lede"', 'Pipe, pump, gas, channel and tank calculations.', 'Boru, pompa, gaz, kanal ve tank hesapları.')}
         </div>
-        <div class="span-2 start-7 footer__col">${t('h3', '', 'App', 'Uygulama')}<ul><li>${t('a', 'href="#demo"', 'Demo', 'Demo')}</li><li>${t('a', 'href="#modules"', 'Modules', 'Modüller')}</li><li>${t('a', 'href="#checks"', 'Checks', 'Doğrulama')}</li></ul></div>
+        <div class="span-2 start-7 footer__col">${t('h3', '', 'App', 'Uygulama')}<ul><li>${t('a', 'href="#demo"', 'Demo', 'Demo')}</li><li>${t('a', 'href="#modules"', 'Modules', 'Modüller')}</li><li>${t('a', 'href="#checks"', 'Checks', 'Doğrulama')}</li><li>${t('a', 'href="#faq"', 'Questions', 'Sorular')}</li></ul></div>
         <div class="span-2 footer__col">${t('h3', '', 'Project', 'Proje')}<ul><li><a href="${SRC}">GitHub</a></li><li>${t('a', `href="${SRC}/blob/main/LICENSE"`, 'Licence', 'Lisans')}</li><li>${t('a', 'href="/donate?from=site"', 'Support', 'Destek')}</li></ul></div>
         <div class="span-2 footer__col">${t('h3', '', 'Developer', 'Geliştirici')}<ul><li><a href="https://yesil.dev">yesil.dev</a></li><li>${t('a', 'href="/privacy/"', 'Privacy', 'Gizlilik')}</li></ul></div>
       </div>
@@ -400,7 +438,7 @@ ${head(at)}
   </div>
 </footer>
 
-<script src="assets/demo/lang.js"></script>
+<script src="assets/demo/nav.js"></script>
 <script type="module" src="assets/system.js"></script>
 <script type="module" src="assets/motion/motion.js"></script>
 <script type="module" src="assets/layout/layout.js"></script>
@@ -409,5 +447,6 @@ ${head(at)}
 </html>
 `;
   // a number keeps its unit on its line; tags, styles and scripts are left alone
-  return html.replace(/(?<=\d) (?=(?:kWh|kW|m\/s|m³\/h|bar|mm|km|ms|m|%)(?![\p{L}\d]))/gu, '\u00a0');
+  // root-relative files: the same markup is served from / and /tr/
+  return html.replace(/(src|href|srcset)="assets\//g, '$1="/assets/').replace(/(?<=\d) (?=(?:kWh|kW|m\/s|m³\/h|bar|mm|km|ms|m|%)(?![\p{L}\d]))/gu, '\u00a0');
 }

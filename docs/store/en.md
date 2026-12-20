@@ -6,7 +6,7 @@
 
 **Full description**
 
-Build a pipeline piece by piece and see the losses and the pump head it needs. Draw a network and solve it with the EPANET 2.3.5 engine. Everything is calculated on your phone, without a connection.
+Build a pipeline piece by piece and see the losses and the pump head it needs. Draw a network and solve it with the EPANET 2.3.5 engine. Everything is calculated on your phone or tablet, without a connection.
 
 • Friction loss: 3D isometric drawing, velocity checks, advice that shows the gain
 • Pipe network: pumps, valves, tanks, 24-hour runs, INP files

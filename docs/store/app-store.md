@@ -26,7 +26,7 @@ The iOS app does not show the donation link (App Review guideline 3.1.1).
 
 **Tanıtım metni (170):** Boru hattını kurun, şebeke çizin veya pompa seçin, basınç kayıplarını anında görün. Ücretsiz, reklamsız, internetsiz çalışır.
 
-**Açıklama:** [tr.md](tr.md) dosyasındaki tam açıklama; "telefonunuzda" yerine "cihazınızda".
+**Açıklama:** [tr.md](tr.md) dosyasındaki tam açıklama; "telefonunuzda veya tabletinizde" yerine "cihazınızda".
 
 ## App privacy
 

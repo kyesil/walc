@@ -202,7 +202,9 @@ void main() {
           for (final (dev, size, dpr) in const [
             ('iphone', Size(440, 956), 3.0),
             ('ipad', Size(1032, 1376), 2.0),
-            ('android', Size(432, 864), 2.5),
+            ('android', Size(432, 768), 2.5),
+            ('tab7', Size(612, 1088), 2.0),
+            ('tab10', Size(1280, 720), 2.0),
           ]) {
             await shot('$name-$dev-$lang', size, dpr, Brightness.light, home, act: act);
           }

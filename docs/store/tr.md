@@ -6,7 +6,7 @@
 
 **Tam açıklama**
 
-Boru hattını parça parça kurun, kayıpları ve gereken pompa basıncını görün. Ağ çizip EPANET 2.3.5 motoruyla çözün. Hepsi telefonunuzda hesaplanır, internet gerekmez.
+Boru hattını parça parça kurun, kayıpları ve gereken pompa basıncını görün. Ağ çizip EPANET 2.3.5 motoruyla çözün. Hepsi telefonunuzda veya tabletinizde hesaplanır, internet gerekmez.
 
 • Sürtünme kaybı: 3B izometrik çizim, hız kontrolü, kazancı gösteren öneriler
 • Boru ağı: pompa, vana, tank, 24 saatlik simülasyon, INP dosyaları

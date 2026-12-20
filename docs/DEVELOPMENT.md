@@ -4,7 +4,7 @@
 
 | Path | Content | Source |
 | --- | --- | --- |
-| `/` | Website with the live demo | `site/` |
+| `/`, `/tr/` | Website with the live demo, one static page per language (written by `node site/tools/build.mjs`) | `site/` |
 | `/app/` | Flutter web app (same code on Android and iOS) | `app/` |
 | `/panel/` | Admin panel | `panel/` |
 | `/api/` | Optional sync API (one serverless function) | `api/`, `server/` |
