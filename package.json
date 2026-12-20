@@ -1,0 +1,23 @@
+{
+  "name": "walc",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "description": "Walculator — akışkan hesaplama (Flutter uygulaması + API + yönetim paneli)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test:api": "node scripts/api-test.mjs",
+    "test:app": "cd app && flutter test"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

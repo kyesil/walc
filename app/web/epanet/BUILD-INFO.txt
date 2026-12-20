@@ -1,0 +1,6 @@
+walc_epanet.js / walc_epanet.wasm
+EPANET: 444725fbf16ab28b0470ef0ed281dc4849d49583 | OWA-EPANET tag v2.3.5 from https://github.com/OpenWaterAnalytics/EPANET | Note: README/release notes not vendored; e-mail addresses removed from AUTHORS (names kept for attribution).
+Compiler: emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 7.0.4 (77bd61788958e87dc61248b1b6675294bcc46290)
+Built: 2026-12-10T17:43:51.711Z
+Rebuild: node walc/engine/build-wasm.mjs
+EPANET licence (MIT): see walc/engine/third_party/epanet/LICENSE

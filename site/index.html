@@ -1,0 +1,580 @@
+<!doctype html>
+<!-- Written by site/tools/build.mjs from site/tools/page.mjs: edit there. -->
+<html lang="en" data-type="software" data-radius="soft" data-ground="sky" data-buttons="tonal" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-tr="Walculator: akışkan ve boru hesap uygulaması, ücretsiz ve açık kaynak">Walculator: free, open-source fluid and pipe calculation app</title>
+<meta name="description" content="Pipe friction, looped networks on EPANET 2.3.5, pumps, gas lines, channels and tanks in one free app for building services, pump sales, irrigation and plant crews." data-tr-content="Boru sürtünmesi, EPANET 2.3.5 ile halka şebeke, pompa, gaz hattı, kanal ve tank hesapları tek ücretsiz uygulamada: tesisat büroları, pompa satıcıları, sulama ve bakım ekipleri için.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Walculator: free, open-source fluid and pipe calculation app">
+<meta property="og:description" content="Size a line, solve a looped network, check a pump. Open source under GPL-3.0.">
+<meta property="og:image" content="https://walc.yesil.dev/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://walc.yesil.dev/">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<script>/* the language before the first paint: ?lang=, the visitor's choice, the browser */
+(function(){var q=new URLSearchParams(location.search).get('lang'),s=null;try{s=localStorage.getItem('walc-lang')}catch(e){}
+var l=q||s||navigator.language||'en';if(/^tr/i.test(l)){var h=document.documentElement;h.lang='tr';h.classList.add('i18n-wait');setTimeout(function(){h.classList.remove('i18n-wait')},3000)}})()</script>
+<link rel="preload" href="assets/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/code/fragment.css">
+<style>
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(assets/fonts/geist-latin-ext-wght-normal.woff2) format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(assets/fonts/geist-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+:root {
+  --p-bg:#f8fafc; --p-surface:#ebedf0; --p-ink:#0f172a; --p-muted:#5d6574;
+  --p-accent:#1e3a5f; --p-accent-ink:#f8fafc; --p-action:#1e3a5f; --p-action-ink:#f8fafc;
+  --p-inv-bg:#0f172a; --p-inv-surface:#1c2437; --p-inv-ink:#f8fafc; --p-inv-muted:#969ba6;
+  --p-inv-accent:#f8fafc; --p-inv-accent-ink:#0f172a; --p-inv-action:#f8fafc; --p-inv-action-ink:#0f172a;
+  --font-display:"Geist", system-ui, sans-serif; --font-text:"Geist", system-ui, sans-serif;
+  --display-weight:500; --display-tracking:-0.035em; --display-tracking-xl:-0.045em;
+  --t-h2:clamp(28px, 1.2vw + 23px, 40px);   /* under the hero's h1 at every width */
+  --ly-scale:.86;   /* Geist runs wide: three lines of h1 in the hero's narrow column */
+  color-scheme: light dark;
+  /* water velocity, the demo's four bands */
+  --v-slow:#6d9ed6; --v-good:#17996a; --v-high:#d88a06; --v-over:#d13c3c; --v-still:#9aa3b0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --p-bg:#0b1220; --p-surface:#141b29; --p-ink:#e8eef6; --p-muted:#8d95a1;
+    --p-accent:#9cc2f5; --p-accent-ink:#0b1220; --p-action:#9cc2f5; --p-action-ink:#0b1220;
+    --p-inv-bg:#060b15; --p-inv-surface:#141b29; --p-inv-ink:#e8eef6; --p-inv-muted:#8d95a1;
+    --p-inv-accent:#9cc2f5; --p-inv-accent-ink:#0b1220; --p-inv-action:#9cc2f5; --p-inv-action-ink:#0b1220;
+    --v-slow:#5f93d0; --v-good:#2bb685; --v-high:#e6a129; --v-over:#ef6a62; --v-still:#5b6575;
+  }
+  html[data-ground="sky"] { --ground-bg:#1b2a3e; --ground-surface:#22344b; --ground-ink:#e8eef6; --ground-muted:#a7b4c6; --ground-accent:#2f5d8f; }
+}
+.i18n-wait body { visibility: hidden; }
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
+<link rel="modulepreload" href="assets/moments/iris-opens/moment.js">
+<link rel="stylesheet" href="assets/demo/page.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Walculator","applicationCategory":"EngineeringApplication","operatingSystem":"Web browser","inLanguage":["tr","en"],"license":"https://www.gnu.org/licenses/gpl-3.0.html","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Organization","name":"yesil.dev","url":"https://yesil.dev"}}</script>
+</head>
+<body>
+<!-- type: software. The palette is the product's own navy on cool white, the colours of its app.
+     deal: hero triptych, nav nav-centre, close close-type, footer footer-dark, rhythm surface-pairs,
+     buttons tonal, mark stack, ground sky, grounds paper; type geist (self-hosted), radius soft
+     moments: word-highlight in #cost, iris-opens in #checks -->
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top" data-tr="İçeriğe geç">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>Walculator</a>
+    <nav class="nav__links" aria-label="Main" data-tr-aria-label="Ana menü">
+      <div class="nav__item"><a class="nav__link" href="#demo" data-tr="Demo">Demo</a></div>
+      <div class="nav__item"><a class="nav__link" href="#modules" data-tr="Modüller">Modules</a></div>
+      <div class="nav__item"><a class="nav__link" href="#compare" data-tr="Karşılaştırma">Compare</a></div>
+      <div class="nav__item"><a class="nav__link" href="#checks" data-tr="Doğrulama">Checks</a></div>
+      <div class="nav__item"><a class="nav__link" href="#source" data-tr="Kaynak kodu">Source</a></div>
+    </nav>
+    <div class="nav__actions">
+      <button class="nav__link lang" type="button" data-lang-to aria-label="Türkçe" data-tr-aria-label="English"><span data-tr="EN">TR</span></button>
+      <a class="btn btn--primary" href="/app/"><span data-tr="Uygulamayı aç">Open the app</span></a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu" data-tr-aria-label="Menü">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--triptych" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="span-3">
+        <h1 id="hero-h" data-tr="Akışkan ve boru hesap uygulaması">Fluid and pipe calculator</h1>
+        <p class="hero__lead" data-tr="Tesisat büroları, pompa satıcıları, sulama ve bakım ekipleri, öğrenciler için. Şebekeler EPANET 2.3.5 ile çözülür. Ücretsiz ve açık kaynak.">For building-services offices, pump sellers, irrigation and plant crews, and students. Networks run on EPANET 2.3.5. Free and open source.</p>
+      </div>
+      <div class="ly-collage span-6 start-4" role="img" aria-label="Screens of the app: a pipe line in 3D, a solved network and a pump curve" data-tr-aria-label="Uygulamadan ekranlar: üç boyutlu bir hat, çözülmüş bir şebeke ve bir pompa eğrisi">
+        <div class="ly-collage__set is-on">
+          <div class="ly-piece hp-main"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/hero-line-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/hero-line-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/hero-line-en-dark.webp">
+              <img src="assets/screens/hero-line-en-light.webp" width="566" height="560" alt="" fetchpriority="high">
+            </picture></div>
+          <div class="ly-piece hp-phone"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/friction-phone-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/friction-phone-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/friction-phone-en-dark-m.webp">
+              <img src="assets/screens/friction-phone-en-light-m.webp" width="390" height="720" alt="">
+            </picture></div>
+          <div class="ly-piece hp-result"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/hero-line-result-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/hero-line-result-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/hero-line-result-en-dark.webp">
+              <img src="assets/screens/hero-line-result-en-light.webp" width="388" height="122" alt="">
+            </picture></div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece hp-main"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/hero-net-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/hero-net-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/hero-net-en-dark.webp">
+              <img src="assets/screens/hero-net-en-light.webp" width="600" height="460" alt="" loading="lazy">
+            </picture></div>
+          <div class="ly-piece hp-phone"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/network-phone-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/network-phone-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/network-phone-en-dark-m.webp">
+              <img src="assets/screens/network-phone-en-light-m.webp" width="390" height="720" alt="" loading="lazy">
+            </picture></div>
+          <div class="ly-piece hp-result"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/hero-net-result-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/hero-net-result-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/hero-net-result-en-dark.webp">
+              <img src="assets/screens/hero-net-result-en-light.webp" width="308" height="156" alt="" loading="lazy">
+            </picture></div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece hp-main"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/hero-pump-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/hero-pump-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/hero-pump-en-dark.webp">
+              <img src="assets/screens/hero-pump-en-light.webp" width="544" height="500" alt="" loading="lazy">
+            </picture></div>
+          <div class="ly-piece hp-phone"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/pump-phone-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/pump-phone-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/pump-phone-en-dark-m.webp">
+              <img src="assets/screens/pump-phone-en-light-m.webp" width="390" height="720" alt="" loading="lazy">
+            </picture></div>
+          <div class="ly-piece hp-result"><picture>
+              <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/hero-pump-result-en-dark-s.webp">
+              <source media="(max-width: 639px)" srcset="assets/screens/hero-pump-result-en-light-s.webp">
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/hero-pump-result-en-dark.webp">
+              <img src="assets/screens/hero-pump-result-en-light.webp" width="544" height="102" alt="" loading="lazy">
+            </picture></div>
+        </div>
+      </div>
+      <div class="span-3 start-10 hero__cta"><a class="btn btn--primary" href="/app/"><span data-tr="Uygulamayı aç">Open the app</span></a></div>
+    </div></div>
+  </section>
+
+  <section class="section" id="demo" style="--hm: 2" data-engine="/app/epanet/" aria-labelledby="demo-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="demo-h" data-tr="Küçük bir boru şebekesini çözün">Solve a small pipe network</h2>
+        <p data-tr="Bir pompa, 180 m ana boruyla dört kullanım noktasını besliyor. Boruyu, talebi veya pompayı değiştirin, EPANET yeniden çözsün.">A pump feeds four taps through a 180 m main. Change the pipe, the demand or the pump and EPANET solves it again.</p>
+      </div>
+      <div class="grid grid--top demo">
+        <div class="span-5 demo__form" role="group" aria-label="Demo settings" data-tr-aria-label="Demo ayarları">
+          <fieldset>
+            <legend data-tr="Ana boru">Main pipe</legend>
+            <div class="seg"><label><input type="radio" name="demo-dn" value="50"><span>DN50</span></label><label><input type="radio" name="demo-dn" value="65"><span>DN65</span></label><label><input type="radio" name="demo-dn" value="80" checked><span>DN80</span></label><label><input type="radio" name="demo-dn" value="100"><span>DN100</span></label></div>
+          </fieldset>
+          <label class="sl" for="demo-demand"><span class="sl__t"><span data-tr="Su talebi">Water demand</span><output data-demand-out>100 %</output></span>
+            <input type="range" id="demo-demand" name="demo-demand" min="0.5" max="2" step="0.25" value="1" style="--at:33.3%"></label>
+          <fieldset>
+            <legend data-tr="Pompa">Pump</legend>
+            <div class="seg">
+              <label><input type="radio" name="demo-pump" value="auto" checked><span data-tr="2,0 bar tut">Hold 2.0 bar</span></label>
+              <label><input type="radio" name="demo-pump" value="manual"><span data-tr="Devri seç">Set speed</span></label>
+              <label><input type="radio" name="demo-pump" value="off"><span data-tr="Kapalı">Off</span></label>
+            </div>
+          </fieldset>
+          <label class="sl" for="demo-speed"><span class="sl__t"><span data-tr="Pompa devri">Pump speed</span><output data-out="speed">84 %</output></span>
+            <input type="range" id="demo-speed" name="demo-speed" min="0.6" max="1.1" step="0.01" value="0.84" disabled style="--at:47.3%"></label>
+          <ul class="rows rows--spec demo__out">
+            <li><span class="rows__name" data-tr="Pompa çalışma noktası">Pump duty</span><output class="rows__value" data-out="duty">14.4 m³/h, 33.0 m</output></li>
+            <li><span class="rows__name" data-tr="Ana boruda hız">Velocity in the main</span><output class="rows__value" data-out="v">0.78 m/s</output></li>
+            <li><span class="rows__name" data-tr="Ana boruda sürtünme">Friction loss in the main</span><output class="rows__value" data-out="loss">1.52 m</output></li>
+            <li><span class="rows__name" data-tr="D noktasında basınç">Pressure at tap D</span><output class="rows__value" data-out="tap">2.0 bar</output></li>
+            <li><span class="rows__name" data-tr="Pompa gücü">Pump power</span><output class="rows__value" data-out="kw">2.16 kW</output></li>
+            <li><span class="rows__name" data-tr="Yıllık pompa enerjisi">Pumping energy a year</span><output class="rows__value" data-out="kwh">8,620 kWh</output></li>
+          </ul>
+        </div>
+        <div class="span-7 demo__view">
+          <p class="demo__note" data-note data-kind="ok" role="status">Every tap has 2.0 bar or more.</p>
+          <div class="demo__net" data-net><svg class="nw" viewBox="0 0 704 404" role="img" aria-label="Pumped water network: a tank, a pump, a main pipe and a loop with four taps" data-max="1.1"><path class="nw-suction" d="M44 320L178 320"/><path class="nw-pipe nw-good" stroke-width="11" d="M178 320L346 228"/><path class="nw-flow" style="animation-duration:1.16s" stroke-width="3.7" d="M178 320L346 228"/><path class="nw-arrow" transform="translate(262.0 274.0) rotate(-28.7)" d="M-8 -6L11 0L-8 6Z"/><path class="nw-pipe nw-good" stroke-width="6" d="M346 228L490 88"/><path class="nw-flow" style="animation-duration:1.25s" stroke-width="2.0" d="M346 228L490 88"/><path class="nw-arrow" transform="translate(418.0 158.0) rotate(-44.2)" d="M-8 -6L11 0L-8 6Z"/><path class="nw-pipe nw-good" stroke-width="6" d="M346 228L490 332"/><path class="nw-flow" style="animation-duration:1.42s" stroke-width="2.0" d="M346 228L490 332"/><path class="nw-arrow" transform="translate(418.0 280.0) rotate(35.8)" d="M-8 -6L11 0L-8 6Z"/><path class="nw-pipe nw-slow" stroke-width="6" d="M490 88L642 182"/><path class="nw-flow" style="animation-duration:2.10s" stroke-width="2.0" d="M490 88L642 182"/><path class="nw-arrow" transform="translate(566.0 135.0) rotate(31.7)" d="M-8 -6L11 0L-8 6Z"/><path class="nw-pipe nw-slow" stroke-width="6" d="M490 332L642 182"/><path class="nw-flow" style="animation-duration:2.04s" stroke-width="2.0" d="M490 332L642 182"/><path class="nw-arrow" transform="translate(566.0 257.0) rotate(-44.6)" d="M-8 -6L11 0L-8 6Z"/><text class="nw-v" text-anchor="middle" x="262.0" y="224.0"><tspan class="nw-name">Main DN80</tspan><tspan x="262.0" dy="1.2em">0.78 m/s</tspan></text><text class="nw-v" text-anchor="end" x="402.0" y="144.0">0.72 m/s</text><text class="nw-v" text-anchor="end" x="402.0" y="306.0">0.64 m/s</text><text class="nw-v" text-anchor="end" x="554.0" y="157.0">0.43 m/s</text><text class="nw-v" text-anchor="start" x="580.0" y="281.0">0.44 m/s</text><path class="nw-tank" d="M18 290V342H70V290"/><path class="nw-water" d="M20 306H68V340H20Z"/><text class="nw-name" text-anchor="middle" x="44" y="362">Tank</text><circle class="nw-pump" cx="134" cy="320" r="19"/><path class="nw-blade" d="M127 309L146 320L127 331Z"/><text class="nw-name" text-anchor="middle" x="134" y="362">Pump 84 %</text><circle class="nw-node" cx="346" cy="228" r="8"/><text class="nw-p" text-anchor="end" x="332" y="182"><tspan class="nw-name">A</tspan> 2.7 bar</text><circle class="nw-node" cx="490" cy="88" r="8"/><text class="nw-p" text-anchor="middle" x="490" y="54"><tspan class="nw-name">B</tspan> 2.4 bar</text><circle class="nw-node" cx="490" cy="332" r="8"/><text class="nw-p" text-anchor="middle" x="490" y="378"><tspan class="nw-name">C</tspan> 2.3 bar</text><circle class="nw-node" cx="642" cy="182" r="8"/><text class="nw-p" text-anchor="middle" x="642" y="148"><tspan class="nw-name">D</tspan> 2.0 bar</text></svg></div>
+          <ul class="demo__legend" aria-label="Water velocity" data-tr-aria-label="Su hızı"><li class="lg-slow"><span data-tr="0,5 m/s altı">under 0.5 m/s</span></li><li class="lg-good"><span data-tr="0,5-1,5">0.5 to 1.5</span></li><li class="lg-high"><span data-tr="1,5-2">1.5 to 2</span></li><li class="lg-over"><span data-tr="2 üstü">over 2</span></li></ul>
+          <div class="demo__foot">
+            <p data-status data-kind="first">Precomputed with EPANET 2.3.5</p>
+            <p data-tr="Yıllık enerji için 4.000 saat çalışma ve %60 pompa-motor verimi varsayıldı.">Yearly energy assumes 4,000 pump hours and 60 % pump and motor efficiency.</p>
+          </div>
+          <button class="loop-pause" type="button" aria-pressed="false" aria-label="Pause the flow"><svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2.5h2.4v9H3.5zM8.1 2.5h2.4v9H8.1z"/></svg><svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.2l7.4 4.8L4 11.8z"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section statement" id="cost" data-moment="word-highlight" aria-label="The cost of a small pipe" data-tr-aria-label="Küçük borunun maliyeti">
+    <div class="wrap">
+      <p class="t-label" data-tr="Küçük borunun maliyeti">The cost of a small pipe</p>
+      <p class="mo-wh__text" data-tr="14,4 m³/h debide DN50 ana boru, DN80 boruya göre yılda &lt;strong&gt;2.835 kWh daha fazla&lt;/strong&gt; pompa enerjisi harcar. Uzunluk, kullanım noktaları ve basınç aynıdır.">At 14.4 m³/h, a DN50 main takes <strong>2,835 kWh more</strong> pumping energy a year than a DN80 main. The length, the taps and the pressure are the same.</p>
+    </div>
+  </section>
+
+  <section class="section" id="sizes" style="--hm: 2" aria-labelledby="sizes-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="sizes-h" data-tr="Aynı 180 m ana boru için dört çap">Four pipe sizes for one 180 m main</h2>
+        <p data-tr="Demo şebekesi tam talepte, pompa en uzak noktada 2,0 bar tutuyor. Borunun yanındaki su sütunu sürtünme kaybıdır. Enerji bir yıl içindir.">The demo network at full demand, with the pump holding 2.0 bar at the farthest tap. The water column beside each pipe is its friction loss. Energy is for one year.</p>
+      </div>
+      <div class="grid sizes">
+        <article class="span-3 sz">
+          <svg class="sz__pic" viewBox="0 0 296 204" role="img" aria-label="DN50 pipe cut across, with a water column as tall as its friction loss" data-tr-aria-label="DN50 borunun kesiti, yanında sürtünme kaybı kadar yüksek su sütunu">
+            <circle class="sz__wall" cx="112" cy="102" r="45.2"/><circle class="sz__bore nw-high" cx="112" cy="102" r="39.8"/>
+            <path class="sz__tube" d="M232 18V186H262V18"/><rect class="sz__loss" x="233.5" y="16.5" width="27" height="168.0"/>
+          </svg>
+          <h3 class="t-card">DN50</h3>
+          <ul class="rows rows--spec">
+            <li><span class="rows__name" data-tr="Hız">Velocity</span><span class="rows__value"><span data-tr="1,81 m/s">1.81 m/s</span></span></li>
+            <li><span class="rows__name" data-tr="Kayıp">Loss</span><span class="rows__value"><span data-tr="12,36 m">12.36 m</span></span></li>
+            <li><span class="rows__name" data-tr="Basma">Pump head</span><span class="rows__value"><span data-tr="43,8 m">43.8 m</span></span></li>
+            <li><span class="rows__name" data-tr="Enerji">Energy</span><span class="rows__value"><span data-tr="11.455 kWh">11,455 kWh</span></span></li>
+          </ul>
+        </article>
+        <article class="span-3 sz">
+          <svg class="sz__pic" viewBox="0 0 296 204" role="img" aria-label="DN65 pipe cut across, with a water column as tall as its friction loss" data-tr-aria-label="DN65 borunun kesiti, yanında sürtünme kaybı kadar yüksek su sütunu">
+            <circle class="sz__wall" cx="112" cy="102" r="57.1"/><circle class="sz__bore nw-good" cx="112" cy="102" r="51.7"/>
+            <path class="sz__tube" d="M232 18V186H262V18"/><rect class="sz__loss" x="233.5" y="138.9" width="27" height="45.6"/>
+          </svg>
+          <h3 class="t-card">DN65</h3>
+          <ul class="rows rows--spec">
+            <li><span class="rows__name" data-tr="Hız">Velocity</span><span class="rows__value"><span data-tr="1,07 m/s">1.07 m/s</span></span></li>
+            <li><span class="rows__name" data-tr="Kayıp">Loss</span><span class="rows__value"><span data-tr="3,36 m">3.36 m</span></span></li>
+            <li><span class="rows__name" data-tr="Basma">Pump head</span><span class="rows__value"><span data-tr="34,8 m">34.8 m</span></span></li>
+            <li><span class="rows__name" data-tr="Enerji">Energy</span><span class="rows__value"><span data-tr="9.102 kWh">9,102 kWh</span></span></li>
+          </ul>
+        </article>
+        <article class="span-3 sz is-pick">
+          <svg class="sz__pic" viewBox="0 0 296 204" role="img" aria-label="DN80 pipe cut across, with a water column as tall as its friction loss" data-tr-aria-label="DN80 borunun kesiti, yanında sürtünme kaybı kadar yüksek su sütunu">
+            <circle class="sz__wall" cx="112" cy="102" r="66.7"/><circle class="sz__bore nw-good" cx="112" cy="102" r="60.7"/>
+            <path class="sz__tube" d="M232 18V186H262V18"/><rect class="sz__loss" x="233.5" y="163.9" width="27" height="20.6"/>
+          </svg>
+          <h3 class="t-card">DN80</h3>
+          <ul class="rows rows--spec">
+            <li><span class="rows__name" data-tr="Hız">Velocity</span><span class="rows__value"><span data-tr="0,78 m/s">0.78 m/s</span></span></li>
+            <li><span class="rows__name" data-tr="Kayıp">Loss</span><span class="rows__value"><span data-tr="1,52 m">1.52 m</span></span></li>
+            <li><span class="rows__name" data-tr="Basma">Pump head</span><span class="rows__value"><span data-tr="33,0 m">33.0 m</span></span></li>
+            <li><span class="rows__name" data-tr="Enerji">Energy</span><span class="rows__value"><span data-tr="8.620 kWh">8,620 kWh</span></span></li>
+          </ul>
+        </article>
+        <article class="span-3 sz">
+          <svg class="sz__pic" viewBox="0 0 296 204" role="img" aria-label="DN100 pipe cut across, with a water column as tall as its friction loss" data-tr-aria-label="DN100 borunun kesiti, yanında sürtünme kaybı kadar yüksek su sütunu">
+            <circle class="sz__wall" cx="112" cy="102" r="85.7"/><circle class="sz__bore nw-slow" cx="112" cy="102" r="79.0"/>
+            <path class="sz__tube" d="M232 18V186H262V18"/><rect class="sz__loss" x="233.5" y="178.9" width="27" height="5.6"/>
+          </svg>
+          <h3 class="t-card">DN100</h3>
+          <ul class="rows rows--spec">
+            <li><span class="rows__name" data-tr="Hız">Velocity</span><span class="rows__value"><span data-tr="0,46 m/s">0.46 m/s</span></span></li>
+            <li><span class="rows__name" data-tr="Kayıp">Loss</span><span class="rows__value"><span data-tr="0,42 m">0.42 m</span></span></li>
+            <li><span class="rows__name" data-tr="Basma">Pump head</span><span class="rows__value"><span data-tr="31,9 m">31.9 m</span></span></li>
+            <li><span class="rows__name" data-tr="Enerji">Energy</span><span class="rows__value"><span data-tr="8.333 kWh">8,333 kWh</span></span></li>
+          </ul>
+        </article>
+      </div>
+      <p class="sizes__end t-lead" data-tr="DN50, DN80'den %33 fazla enerji harcar. DN65 bu farkın yüzde 83 kadarını kapatır, DN100 yılda 288 kWh daha kazandırır.">DN50 uses 33 % more energy than DN80. DN65 already saves 83 % of the difference, and DN100 saves another 288 kWh a year.</p>
+    </div>
+  </section>
+
+  <section class="section" id="modules" aria-labelledby="modules-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="modules-h" data-tr="Altı hesap modülü">Six calculation modules</h2>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Modules" data-tr-aria-label="Modüller">
+        <button class="tab" type="button" role="tab" id="tab-friction" aria-controls="panel-friction" aria-selected="true" data-tr="Sürtünme">Friction</button>
+        <button class="tab" type="button" role="tab" id="tab-network" aria-controls="panel-network" aria-selected="false" tabindex="-1" data-tr="Şebeke">Network</button>
+        <button class="tab" type="button" role="tab" id="tab-pump" aria-controls="panel-pump" aria-selected="false" tabindex="-1" data-tr="Pompa">Pump</button>
+        <button class="tab" type="button" role="tab" id="tab-single" aria-controls="panel-single" aria-selected="false" tabindex="-1" data-tr="Tek boru">Single pipe</button>
+        <button class="tab" type="button" role="tab" id="tab-gas" aria-controls="panel-gas" aria-selected="false" tabindex="-1" data-tr="Gaz hattı">Gas line</button>
+        <button class="tab" type="button" role="tab" id="tab-channel" aria-controls="panel-channel" aria-selected="false" tabindex="-1" data-tr="Kanal, tank">Channel, tank</button>
+      </div>
+      <div class="fill mod" role="tabpanel" id="panel-friction" aria-labelledby="tab-friction">
+        <p class="t-lead" data-tr="Hattı parça parça kurun. Uygulama hattı üç boyutlu çizer, boru ve ekipman kayıplarını toplar, her değişikliğin kaç metre kazandırdığını yazar. Ekran, çizim ve rapor seçtiğiniz birimleri kullanır.">Build a line piece by piece. The app draws it in 3D, adds up pipe and fitting losses, and lists changes with the head each one saves. Screen, drawing and report use the units you set.</p>
+        <div class="mod__shot">
+          <picture>
+            <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/friction-phone-en-dark.webp" width="390" height="720">
+            <source media="(max-width: 639px)" srcset="assets/screens/friction-phone-en-light.webp" width="390" height="720">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/friction-desk-en-dark.webp">
+            <img src="assets/screens/friction-desk-en-light.webp" width="1280" height="800" alt="A booster line in 3D with its part list, required pump head and suggestions" data-tr-alt="Bir hidrofor hattı: üç boyutlu çizim, parça listesi, gereken basma yüksekliği ve öneriler" loading="lazy">
+          </picture>
+        </div>
+      </div>
+      <div class="fill mod" role="tabpanel" id="panel-network" aria-labelledby="tab-network" hidden>
+        <p class="t-lead" data-tr="Boruları, pompaları, vanaları, tankları ve dört tip orifisi planda veya izometrik görünümde çizin. EPANET tek an veya bütün gün için çözer. INP dosyaları açılır ve kaydedilir.">Draw pipes, pumps, valves, tanks and four orifice types in plan or isometric view. EPANET solves them for one moment or a whole day. INP files open and save.</p>
+        <div class="mod__shot">
+          <picture>
+            <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/network-phone-en-dark.webp" width="390" height="720">
+            <source media="(max-width: 639px)" srcset="assets/screens/network-phone-en-light.webp" width="390" height="720">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/network-desk-en-dark.webp">
+            <img src="assets/screens/network-desk-en-light.webp" width="1280" height="800" alt="A looped network with nine demand nodes, solved, coloured by pressure and velocity" data-tr-alt="Dokuz talep noktalı halka şebeke: çözülmüş, basınca ve hıza göre renklendirilmiş" loading="lazy">
+          </picture>
+        </div>
+      </div>
+      <div class="fill mod" role="tabpanel" id="panel-pump" aria-labelledby="tab-pump" hidden>
+        <p class="t-lead" data-tr="Pompa eğrisini sistem eğrisinin üstüne koyun; çalışma noktasını, verimi, NPSH ve gücü okuyun. Birden çok çark çapının ölçülmüş eğrisini ekleyin, sistem eğrisini şebeke projesinden alın.">Put a pump curve on the system curve and read the duty point, efficiency, NPSH and power. Add measured curves for several impeller diameters, or take the system curve from a network project.</p>
+        <div class="mod__shot">
+          <picture>
+            <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/pump-phone-en-dark.webp" width="390" height="720">
+            <source media="(max-width: 639px)" srcset="assets/screens/pump-phone-en-light.webp" width="390" height="720">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/pump-desk-en-dark.webp">
+            <img src="assets/screens/pump-desk-en-light.webp" width="1280" height="800" alt="Pump curves with the duty point, efficiency, NPSH and shaft power" data-tr-alt="Çalışma noktası, verim, NPSH ve mil gücüyle pompa eğrileri" loading="lazy">
+          </picture>
+        </div>
+      </div>
+      <div class="fill mod" role="tabpanel" id="panel-single" aria-labelledby="tab-single" hidden>
+        <p class="t-lead" data-tr="Basınç kaybı, debi, çap ve uzunluktan üçünü verin, dördüncüsü çözülsün. Reynolds sayısı ve sürtünme katsayısı da görünür.">Give any three of pressure drop, flow, diameter and length; the fourth is solved, with Reynolds number and friction factor on view.</p>
+        <div class="mod__shot">
+          <picture>
+            <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/single-phone-en-dark.webp" width="390" height="720">
+            <source media="(max-width: 639px)" srcset="assets/screens/single-phone-en-light.webp" width="390" height="720">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/single-desk-en-dark.webp">
+            <img src="assets/screens/single-desk-en-light.webp" width="1280" height="800" alt="Pressure drop in one steel pipe with its energy line" data-tr-alt="Tek çelik boruda basınç kaybı ve enerji çizgisi" loading="lazy">
+          </picture>
+        </div>
+      </div>
+      <div class="fill mod" role="tabpanel" id="panel-gas" aria-labelledby="tab-gas" hidden>
+        <p class="t-lead" data-tr="Sabit sıcaklıkta tek hat: yedi akış denklemi, gaz karışımları, kontrol vanası boyutlandırma (Kv, Cv) ve akış boğulduğunda uyarı.">One line at constant temperature: seven flow equations, gas mixtures, control valve sizing (Kv, Cv) and a warning when the flow chokes.</p>
+        <div class="mod__shot">
+          <picture>
+            <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/gas-phone-en-dark.webp" width="390" height="720">
+            <source media="(max-width: 639px)" srcset="assets/screens/gas-phone-en-light.webp" width="390" height="720">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/gas-desk-en-dark.webp">
+            <img src="assets/screens/gas-desk-en-light.webp" width="1280" height="800" alt="Outlet pressure of a natural gas line with velocities and Mach number" data-tr-alt="Doğal gaz hattında çıkış basıncı, hızlar ve Mach sayısı" loading="lazy">
+          </picture>
+        </div>
+      </div>
+      <div class="fill mod" role="tabpanel" id="panel-channel" aria-labelledby="tab-channel" hidden>
+        <p class="t-lead" data-tr="Manning ile açık kanal ve kısmi dolu boru, savaklar, tank hacmi, dolma ve boşalma süreleri.">Open channels and part-full pipes by Manning, weirs, and tank volumes with filling and draining times.</p>
+        <div class="mod__shot">
+          <picture>
+            <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="assets/screens/channel-phone-en-dark.webp" width="390" height="720">
+            <source media="(max-width: 639px)" srcset="assets/screens/channel-phone-en-light.webp" width="390" height="720">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/channel-desk-en-dark.webp">
+            <img src="assets/screens/channel-desk-en-light.webp" width="1280" height="800" alt="A rectangular channel drawn to scale with its flow and critical depth" data-tr-alt="Ölçekli çizilmiş dikdörtgen kanal, debisi ve kritik derinliği" loading="lazy">
+          </picture>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="tools" style="--hm: 2" aria-labelledby="tools-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="tools-h" data-tr="Raporlar, akışkan verileri ve birimler">Reports, fluid data and units</h2>
+        <p data-tr="Hesaptan önce baktığınız değerler ve sonra teslim ettiğiniz belge.">The values you look up before the calculation and the document you hand over after it.</p>
+      </div>
+      <div class="grid tools">
+        <article class="card span-4">
+          <h3 class="t-card" data-tr="PDF, Excel ve CSV raporlar">PDF, Excel and CSV reports</h3>
+          <p data-tr="Girdiler, sonuçlar, çizim ve öneriler, şirket logonuzla.">Inputs, results, drawing and suggestions, with your company logo.</p>
+          <div class="panel"><div class="crop" style="width:520px"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/card-report-en-light.webp">
+              <img src="assets/screens/card-report-en-light.webp" width="520" height="460" alt="A report page with the 3D drawing and the suggestions" data-tr-alt="Üç boyutlu çizim ve önerilerle bir rapor sayfası" loading="lazy">
+            </picture></div></div>
+        </article>
+        <article class="card span-4">
+          <h3 class="t-card" data-tr="66 akışkan, 1.848 boru ölçüsü">66 fluids, 1,848 pipe sizes</h3>
+          <p data-tr="Yanında 146 bağlantı elemanı ve vana. Kendi kayıtlarınızı da ekleyebilirsiniz.">With 146 fittings and valves. Add your own records beside them.</p>
+          <div class="panel"><div class="crop" style="width:440px"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/card-db-en-dark.webp">
+              <img src="assets/screens/card-db-en-light.webp" width="440" height="460" alt="The fluid database" data-tr-alt="Akışkan veritabanı" loading="lazy">
+            </picture></div></div>
+        </article>
+        <article class="card span-4">
+          <h3 class="t-card" data-tr="24 büyüklük için birim çevirici">A converter for 24 quantities</h3>
+          <p data-tr="Bir değer veya 3*25,4 gibi bir işlem yazın, bütün birimleri bir arada okuyun.">Type a value or a sum such as 3*25.4 and read every unit at once.</p>
+          <div class="panel"><div class="crop" style="width:620px"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screens/card-convert-en-dark.webp">
+              <img src="assets/screens/card-convert-en-light.webp" width="620" height="460" alt="The unit converter on pressure" data-tr-alt="Basınç için birim çevirici" loading="lazy">
+            </picture></div></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="compare" style="--hm: 2" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="compare-h" data-tr="Diğer araç türleriyle karşılaştırma">Compared with other kinds of tools</h2>
+      </div>
+      <div class="prices" role="img" aria-label="List prices. Walculator: Free. Professional desktop packages: About USD 6,000 to 10,000 a year. Browser network editors: Free tier, or USD 790 to 950 a year. Phone calculators: About USD 3 to 5. Free web calculators: Free." data-tr-aria-label="Liste fiyatları. Walculator: Ücretsiz. Profesyonel masaüstü paketleri: Yılda yaklaşık 6.000-10.000 dolar. Tarayıcıda şebeke editörleri: Ücretsiz katman veya yılda 790-950 dolar. Telefon hesaplayıcıları: Yaklaşık 3-5 dolar. Ücretsiz web hesaplayıcıları: Ücretsiz.">
+          <div class="pr is-own">
+            <span class="pr__n" data-tr="Walculator">Walculator</span>
+            <span class="pr__b"><i style="width:0.00%"></i><i class="pr__to" style="width:0.00%"></i></span>
+            <span class="pr__v" data-tr="Ücretsiz">Free</span>
+          </div>
+          <div class="pr">
+            <span class="pr__n" data-tr="Profesyonel masaüstü paketleri">Professional desktop packages</span>
+            <span class="pr__b"><i style="width:60.00%"></i><i class="pr__to" style="width:40.00%"></i></span>
+            <span class="pr__v" data-tr="Yılda yaklaşık 6.000-10.000 dolar">About USD 6,000 to 10,000 a year</span>
+          </div>
+          <div class="pr">
+            <span class="pr__n" data-tr="Tarayıcıda şebeke editörleri">Browser network editors</span>
+            <span class="pr__b"><i style="width:7.90%"></i><i class="pr__to" style="width:1.60%"></i></span>
+            <span class="pr__v" data-tr="Ücretsiz katman veya yılda 790-950 dolar">Free tier, or USD 790 to 950 a year</span>
+          </div>
+          <div class="pr">
+            <span class="pr__n" data-tr="Telefon hesaplayıcıları">Phone calculators</span>
+            <span class="pr__b"><i style="width:0.03%"></i><i class="pr__to" style="width:0.02%"></i></span>
+            <span class="pr__v" data-tr="Yaklaşık 3-5 dolar">About USD 3 to 5</span>
+          </div>
+          <div class="pr">
+            <span class="pr__n" data-tr="Ücretsiz web hesaplayıcıları">Free web calculators</span>
+            <span class="pr__b"><i style="width:0.00%"></i><i class="pr__to" style="width:0.00%"></i></span>
+            <span class="pr__v" data-tr="Ücretsiz">Free</span>
+          </div>
+      </div>
+      <table class="cmp">
+        <tbody>
+          <tr>
+            <th scope="row" data-tr="Walculator">Walculator</th>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="Kapsamı">Covers</span><span data-tr="Boru, halka şebeke, pompa, gaz hattı, kanal ve tank tek uygulamada, Türkçe ve İngilizce.">Pipes, looped networks, pumps, gas lines, channels and tanks in one app, in Turkish and English.</span></td>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="En uygun">Best for</span><span data-tr="Ön tasarım; sınırları aşağıda yazılı.">Preliminary design; the limits are listed below.</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-tr="Profesyonel masaüstü paketleri">Professional desktop packages</th>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="Kapsamı">Covers</span><span data-tr="Büyük tesisler ve altyapı idareleri, üretici desteğiyle.">Large plants and utilities, with vendor support.</span></td>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="En uygun">Best for</span><span data-tr="Gaz şebekesi, su darbesi, iki fazlı akış, kalibrasyon ve CBS.">Gas networks, water hammer, two-phase flow, calibration and GIS.</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-tr="Tarayıcıda şebeke editörleri">Browser network editors</th>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="Kapsamı">Covers</span><span data-tr="EPANET motoruyla su şebekeleri.">Water networks on the EPANET engine.</span></td>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="En uygun">Best for</span><span data-tr="Büyük su şebekelerinde kalibrasyon ve CBS işleri.">Calibration and GIS work on large water networks.</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-tr="Telefon hesaplayıcıları">Phone calculators</th>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="Kapsamı">Covers</span><span data-tr="Çoğunlukla bir seferde tek formül, tek boru.">Usually one formula and one pipe at a time.</span></td>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="En uygun">Best for</span><span data-tr="Az girdiyle hızlı cevap.">A quick answer from a few inputs.</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-tr="Ücretsiz web hesaplayıcıları">Free web calculators</th>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="Kapsamı">Covers</span><span data-tr="Tek boru, birim çevirme veya tablo değeri.">A single pipe, a unit or a table value.</span></td>
+            <td><span class="cmp__k" aria-hidden="true" data-tr="En uygun">Best for</span><span data-tr="Kurulum istemeyen tek seferlik soru.">A one-off question with nothing to set up.</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="checks" style="--hm: 2" data-moment="iris-opens" data-moment-opts='{"from":"base"}' aria-labelledby="checks-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="checks-h" data-tr="52 motor testinin tamamı geçiyor">52 of 52 engine checks pass</h2>
+        <p data-tr="Sonuçlar EPANET'in kendi referans dosyasıyla, elle hesaplarla ve yayımlanmış çözümlü örneklerle karşılaştırılır.">Results are compared with EPANET's own reference file, hand calculations and published worked examples.</p>
+      </div>
+      <div class="grid grid--top">
+        <div class="span-5">
+          <h3 data-tr="Örneklerden sapma">Deviation from the examples</h3>
+          <ul class="rows">
+            <li><span class="rows__name" data-tr="Yayımlanmış ilk 16 örnekte en büyüğü">Largest of the first 16 published cases</span><span class="rows__value" data-tr="%1,70">1.70 %</span><p data-tr="15 km'lik bir benzin hattının giriş basıncı. Diğerleri genelde %0,75'in içinde.">The inlet pressure of a 15 km petrol line. The others are typically within 0.75 %.</p></li>
+            <li><span class="rows__name" data-tr="On üç örnek daha, beşi de kısmen">Thirteen more cases, and five in part</span><span class="rows__value" data-tr="çoğu %1,5'in altında">mostly under 1.5 %</span><p data-tr="Birkaç basılı değer daha çok ayrılıyor: debide en çok %3, sürtünme katsayısında %9, kabaca verilmiş bir Reynolds sayısında %25.">A few printed values differ more: up to 3 % in flow, 9 % in friction factor and 25 % in one roughly given Reynolds number.</p></li>
+            <li><span class="rows__name" data-tr="Kendi sürtünme hesabımız ve EPANET, en büyüğü">Our friction core against EPANET, the largest</span><span class="rows__value" data-tr="%1,26">1.26 %</span><p data-tr="Türbülanslı akış. İkisi farklı sürtünme katsayısı denklemi kullanır.">Turbulent flow. The two use different friction-factor equations.</p></li>
+            <li><span class="rows__name" data-tr="Bir hidrojen gazı örneği">One hydrogen gas example</span><span class="rows__value" data-tr="%5-6">5 to 6 %</span><p data-tr="Yayımlanan girdiler birbiriyle çelişiyor. Bilinen sapma olarak kayıtlı.">The published inputs contradict each other, so it stays on record as a known deviation.</p></li>
+            <li><span class="rows__name" data-tr="Vana seçimi ve gaz karışımları">Valve sizing and gas mixtures</span><span class="rows__value" data-tr="yalnız elle hesap">hand calculations only</span></li>
+          </ul>
+        </div>
+        <div class="span-7 start-6">
+          <h3 data-tr="Uygulamanın kapsamadıkları">What the app leaves out</h3>
+          <ul class="rows limits">
+            <li><span class="rows__name" data-tr="Gaz şebekeleri">Gas networks</span></li>
+            <li><span class="rows__name" data-tr="Su darbesi">Water hammer</span></li>
+            <li><span class="rows__name" data-tr="İki fazlı akış">Two-phase flow</span></li>
+            <li><span class="rows__name" data-tr="Yangın yönetmeliğine uygunluk denetimi">Fire-code compliance checks</span></li>
+          </ul>
+          <p class="limits__end" data-tr="Sonuçlar ön tasarım içindir. Can ve mal güvenliğini etkileyen her tasarımı sorumlu bir mühendis doğrulamalıdır.">The results are for preliminary design. A responsible engineer must verify any design that affects life or property.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="source" style="--hm: 2" aria-labelledby="source-h">
+    <div class="wrap grid grid--top">
+      <div class="span-5">
+        <div class="section-head">
+          <h2 id="source-h" data-tr="GPL-3.0 ile açık kaynak">Open source under GPL-3.0</h2>
+          <p data-tr="Formülleri okuyun, değiştirin, geri gönderin. En değerli bildirim yanlış bir sonuçtur: girdileri, beklediğiniz değeri ve kaynağını yazın.">Read the formulas, change them, send them back. A wrong result is the most useful report: give the inputs, the value you expected and its source.</p>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="/donate?from=site" data-tr="Projeye destek ol">Support the project</a>
+          <a class="btn btn--secondary" href="https://github.com/kyesil/walc" data-tr="Kaynak koduna bak">See the source</a>
+        </div>
+        <p class="src__report"><a class="link" href="https://github.com/kyesil/walc/issues" data-tr="GitHub'da sorun bildirin">Report a problem on GitHub</a></p>
+      </div>
+      <div class="span-7 start-6 src">
+        <div class="ui ui-panel ui-code" role="img" aria-label="The friction factor function from the source code of the app" data-tr-aria-label="Uygulamanın kaynak kodundan sürtünme katsayısı fonksiyonu">
+          <div class="ui-code__tabs"><span class="ui-code__tab is-on">hydraulics.dart</span></div>
+          <pre class="ui-code__pre"><code><span class="ui-code__ln" data-n="18"><span class="k">double</span> <span class="f">frictionFactor</span>(<span class="k">double</span> re, <span class="k">double</span> relRough) {</span>
+<span class="ui-code__ln" data-n="19">  <span class="k">if</span> (re &lt;= <span class="n">0</span>) <span class="k">return</span> <span class="n">0</span>;</span>
+<span class="ui-code__ln" data-n="20">  <span class="k">double</span> <span class="f">turb</span>(<span class="k">double</span> r) {</span>
+<span class="ui-code__ln" data-n="21">    <span class="k">var</span> f = <span class="n">0.25</span> / math.pow(<span class="f">_log10</span>(relRough / <span class="n">3.7</span> + <span class="n">5.74</span> / math.pow(r, <span class="n">0.9</span>)), <span class="n">2</span>);</span>
+<span class="ui-code__ln" data-n="22">    <span class="k">for</span> (<span class="k">var</span> i = <span class="n">0</span>; i &lt; <span class="n">40</span>; i++) {</span>
+<span class="ui-code__ln" data-n="23">      <span class="k">final</span> nf = <span class="n">1</span> /</span>
+<span class="ui-code__ln" data-n="24">          math.pow(-<span class="n">2</span> * <span class="f">_log10</span>(relRough / <span class="n">3.7</span> + <span class="n">2.51</span> / (r * math.sqrt(f))), <span class="n">2</span>);</span>
+<span class="ui-code__ln" data-n="25">      <span class="k">final</span> done = (nf - f).abs() &lt; <span class="n">1e-12</span>;</span>
+<span class="ui-code__ln" data-n="26">      f = nf.toDouble();</span>
+<span class="ui-code__ln" data-n="27">      <span class="k">if</span> (done) <span class="k">break</span>;</span>
+<span class="ui-code__ln" data-n="28">    }</span>
+<span class="ui-code__ln" data-n="29">    <span class="k">return</span> f.toDouble();</span>
+<span class="ui-code__ln" data-n="30">  }</span>
+<span class="ui-code__ln" data-n="31"> </span>
+<span class="ui-code__ln" data-n="32">  <span class="k">if</span> (re &lt; <span class="n">2000</span>) <span class="k">return</span> <span class="n">64</span> / re;</span>
+<span class="ui-code__ln" data-n="33">  <span class="k">if</span> (re &lt; <span class="n">4000</span>) {</span>
+<span class="ui-code__ln" data-n="34">    <span class="k">const</span> fl = <span class="n">64</span> / <span class="n">2000</span>;</span>
+<span class="ui-code__ln" data-n="35">    <span class="k">return</span> fl + (<span class="f">turb</span>(<span class="n">4000</span>) - fl) * (re - <span class="n">2000</span>) / <span class="n">2000</span>;</span>
+<span class="ui-code__ln" data-n="36">  }</span>
+<span class="ui-code__ln" data-n="37">  <span class="k">return</span> <span class="f">turb</span>(re);</span>
+<span class="ui-code__ln" data-n="38">}</span></code></pre>
+        </div>
+        <ul class="rows">
+          <li><span class="rows__name" data-tr="Nerede çalışır">Where it runs</span><span class="rows__value" data-tr="Şimdi tarayıcıda">In the browser now</span><p data-tr="Android ve iOS kaynak koddan derlenir. Gerçek telefonda henüz denenmedi.">Build Android and iOS from the source. Not tested on a real phone yet.</p></li>
+          <li><span class="rows__name" data-tr="Çevrimdışı">Offline</span><span class="rows__value" data-tr="Evet, kurulduktan sonra">Yes, once installed</span></li>
+          <li><span class="rows__name" data-tr="Verileriniz">Your data</span><span class="rows__value" data-tr="Cihazınızda">On your device</span><p data-tr="Reklam ve izleme kodu yok. Hesap isteğe bağlıdır, projeleri ekiple paylaşmak içindir.">No ads and no trackers. An account is optional, for sharing projects with a team.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h" data-tr="Kendi hattınızla başlayın">Start with your own line</h2>
+        <p data-tr="Tarayıcıda çalışır, ücretsizdir, hesap açmanız gerekmez.">It runs in the browser, free, with no account.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="/app/"><span data-tr="Uygulamayı aç">Open the app</span><svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>Walculator</a>
+          <p class="footer__lede" data-tr="Boru, pompa, gaz, kanal ve tank hesapları.">Pipe, pump, gas, channel and tank calculations.</p>
+        </div>
+        <div class="span-2 start-7 footer__col"><h3 data-tr="Uygulama">App</h3><ul><li><a href="#demo" data-tr="Demo">Demo</a></li><li><a href="#modules" data-tr="Modüller">Modules</a></li><li><a href="#checks" data-tr="Doğrulama">Checks</a></li></ul></div>
+        <div class="span-2 footer__col"><h3 data-tr="Proje">Project</h3><ul><li><a href="https://github.com/kyesil/walc">GitHub</a></li><li><a href="https://github.com/kyesil/walc/blob/main/LICENSE" data-tr="Lisans">Licence</a></li><li><a href="/donate?from=site" data-tr="Destek">Support</a></li></ul></div>
+        <div class="span-2 footer__col"><h3 data-tr="Geliştirici">Developer</h3><ul><li><a href="https://yesil.dev">yesil.dev</a></li><li><a href="/privacy/" data-tr="Gizlilik">Privacy</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 yesil.dev</span>
+        <span data-tr="GPL-3.0. EPANET, MIT lisansıyla kullanılır.">GPL-3.0. EPANET is used under the MIT licence.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/demo/lang.js"></script>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/demo/demo.js"></script>
+</body>
+</html>

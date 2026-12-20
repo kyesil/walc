@@ -1,0 +1,3 @@
+444725fbf16ab28b0470ef0ed281dc4849d49583
+OWA-EPANET tag v2.3.5 from https://github.com/OpenWaterAnalytics/EPANET
+Note: README/release notes not vendored; e-mail addresses removed from AUTHORS (names kept for attribution).

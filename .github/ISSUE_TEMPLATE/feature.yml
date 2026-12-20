@@ -1,0 +1,10 @@
+name: İstek veya hata / Request or bug
+description: Yeni özellik isteği ya da hesap dışı hata / A feature request or a bug that is not about a result
+body:
+  - type: textarea
+    id: what
+    attributes: { label: "Ne istiyorsunuz veya ne oldu? / What do you need, or what happened?" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: "Sürüm ve cihaz / Version and device" }

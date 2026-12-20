@@ -1,0 +1,207 @@
+// Screenshots for the landing page (walc/site). Runs only when SITE_SHOTS=<dir> is set;
+// otherwise it is a no-op. Real pages, real sample projects and, for the network, the REAL
+// EPANET engine through the Node runner (no fake results).
+//
+// The one command (renders, converts to WebP, writes site/assets/screens):
+//   node walc/site/tools/shots.mjs
+// It starts this file with `flutter run -d flutter-tester`, not `flutter test`: the latter forces
+// the engine's test fonts, which draw every label without a font family as blocks.
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:walc/core/friction_limits.dart';
+import 'package:walc/core/model.dart';
+import 'package:walc/data/store.dart';
+import 'package:walc/engine/epanet.dart';
+import 'package:walc/modules/pump/pump_data.dart';
+import 'package:walc/modules/pump/pump_doc.dart';
+import 'package:walc/modules/registry.dart';
+import 'package:walc/ui/common.dart';
+import 'package:walc/ui/report_page.dart';
+
+/// Runs every INP once with the real engine and remembers the answer, so the page gets its
+/// result without real I/O inside the widget test's fake clock.
+class _Recorded implements Epanet {
+  _Recorded(this.real);
+  final Epanet real;
+  final Map<String, EpanetResult> done = {};
+  final Set<String> wanted = {};
+
+  @override
+  Future<EpanetResult> run(String inp, {bool quality = false}) async {
+    final r = done[inp];
+    if (r != null) return r;
+    wanted.add(inp);
+    throw const EpanetUnavailable('recording');
+  }
+
+  @override
+  Future<int> version() async => 20305;
+
+  Future<bool> fill() async {
+    final todo = wanted.difference(done.keys.toSet());
+    for (final inp in todo) {
+      done[inp] = await real.run(inp);
+      if (!done[inp]!.ok) throw StateError('EPANET did not solve a site screenshot network');
+    }
+    return todo.isNotEmpty;
+  }
+}
+
+Future<void> _font(String family, List<String> files) async {
+  final l = FontLoader(family);
+  for (final f in files) {
+    l.addFont(Future.value(ByteData.sublistView(File(f).readAsBytesSync())));
+  }
+  await l.load();
+}
+
+void main() {
+  final dir = Platform.environment['SITE_SHOTS'];
+  // SITE_SHOTS_ONLY=friction-phone-en-light,report: only names that start with one of these
+  final only = Platform.environment['SITE_SHOTS_ONLY']?.split(',');
+  testWidgets('SITE-SHOT landing page screenshots', (tester) async {
+    if (dir == null) return;
+    Directory(dir).createSync(recursive: true);
+    late _Recorded engine;
+    await tester.runAsync(() async {
+      engine = _Recorded(await Epanet.instance());
+      final fr = Platform.environment['FLUTTER_ROOT'] ?? 'C:/flutter';
+      const roboto = ['assets/fonts/Roboto-Regular.ttf', 'assets/fonts/Roboto-Bold.ttf'];
+      await _font('Roboto', roboto);
+      // a style without a family asks for the platform's default one, which the test engine draws as
+      // blocks: give it the app's font under every platform's default name
+      for (final f in ['Segoe UI', 'Arial', '.AppleSystemUIFont', 'Helvetica', 'Ubuntu', 'Cantarell', 'DejaVu Sans', 'sans-serif']) {
+        await _font(f, roboto);
+      }
+      // arrows and superscripts that Roboto lacks: a system font, when there is one
+      final symbols = [
+        'C:/Windows/Fonts/segoeui.ttf',
+        '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      ].where((f) => File(f).existsSync()).take(1).toList();
+      if (symbols.isNotEmpty) await _font('SiteSymbols', symbols);
+      await _font('MaterialIcons', ['$fr/bin/cache/artifacts/material_fonts/materialicons-regular.otf']);
+    });
+    Epanet.debugOverride = engine;
+    addTearDown(() => Epanet.debugOverride = null);
+
+    for (final lang in const ['tr', 'en']) {
+      final tr = lang == 'tr';
+      SharedPreferences.setMockInitialValues({});
+      final s = Store();
+      await tester.runAsync(s.load);
+
+      Project sample(String id) {
+        final d = samples.firstWhere((x) => x.id == id);
+        final p = s.create(tr ? d.tr : d.en, module: d.module);
+        d.apply(p, isTr: tr);
+        return p;
+      }
+
+      final friction = sample('friction_booster');
+      const FrictionView(show: 'v', stations: false, step: 10).store(friction);
+      final net = sample('net-grid');
+      final pump = s.create(tr ? 'Soğutma suyu pompası' : 'Cooling water pump', module: 'pump', ext: {
+        'pump': (PumpDoc()
+              ..sysMode = 'design'
+              ..hs = 20
+              ..sysQ = 1650 / 60000
+              ..sysH = 46
+              ..loadPump(builtinPumpById('cw2450')!))
+            .toJson()
+      });
+      final single = s.create(tr ? 'Besleme borusu' : 'Feed pipe', module: 'single');
+      final gas = s.create(tr ? 'Gaz kolonu' : 'Gas riser', module: 'gas');
+      final channel = s.create(tr ? 'Drenaj kanalı' : 'Drainage channel', module: 'channel');
+      final tank = s.create(tr ? 'Depo boşaltma' : 'Tank draining', module: 'tank');
+
+      Widget page(String module, [String? id]) => moduleById(module).page(id);
+
+      Future<void> shot(String name, Size size, double dpr, Brightness b, Widget Function() home,
+          {Future<void> Function()? act}) async {
+        if (only != null && !only.any(name.startsWith)) return;
+        tester.view.physicalSize = size * dpr;
+        tester.view.devicePixelRatio = dpr;
+        final key = GlobalKey();
+        final theme = buildTheme(b);
+        Widget app() => RepaintBoundary(
+              key: key,
+              child: StoreScope(
+                store: s,
+                child: MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  locale: Locale(lang),
+                  supportedLocales: const [Locale('tr'), Locale('en')],
+                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                  themeAnimationDuration: Duration.zero,
+                  theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: 'Roboto', fontFamilyFallback: const ['SiteSymbols'])),
+                  home: KeyedSubtree(key: UniqueKey(), child: home()),
+                ),
+              ),
+            );
+        await tester.pumpWidget(app());
+        await tester.pumpAndSettle();
+        if (act != null) {
+          await act();
+          await tester.pumpAndSettle();
+          // a network run that was not recorded yet: solve it for real, then press Run again
+          if (await tester.runAsync(engine.fill) ?? false) {
+            await tester.pumpWidget(const SizedBox());
+            await tester.pumpAndSettle();
+            await tester.pumpWidget(app());
+            await tester.pumpAndSettle();
+            await act();
+            await tester.pumpAndSettle();
+          }
+        }
+        await tester.runAsync(() async {
+          final ro = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final img = await ro.toImage(pixelRatio: dpr);
+          final png = await img.toByteData(format: ui.ImageByteFormat.png);
+          File('$dir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+          img.dispose();
+        });
+      }
+
+      Future<void> runNet() async {
+        await tester.tap(find.byIcon(Icons.play_arrow).first);
+      }
+
+      // the results column scrolled to the advice list (the phone keeps its own layout)
+      Future<void> showAdvice() async {
+        final f = find.text(tr ? 'Öneriler' : 'Suggestions');
+        if (f.evaluate().isEmpty) return;
+        await Scrollable.ensureVisible(f.evaluate().first, alignment: 0.42);
+      }
+
+      final pages = <(String, Widget Function(), Future<void> Function()?)>[
+        ('friction', () => page('friction', friction.id), showAdvice),
+        ('network', () => page('network', net.id), runNet),
+        ('pump', () => page('pump', pump.id), null),
+        ('single', () => page('single', single.id), null),
+        ('gas', () => page('gas', gas.id), null),
+        ('channel', () => page('channel', channel.id), null),
+        ('tank', () => page('tank', tank.id), null),
+        ('convert', () => page('convert'), null),
+        ('db', () => page('db'), null),
+        ('report', () => ReportPage(friction.id), null),
+      ];
+      for (final b in const [Brightness.light, Brightness.dark]) {
+        final th = b == Brightness.dark ? 'dark' : 'light';
+        for (final (name, home, act) in pages) {
+          await shot('$name-desk-$lang-$th', const Size(1280, 800), 1.5, b, home, act: act);
+          await shot('$name-phone-$lang-$th', const Size(390, 720), 2, b, home, act: act);
+        }
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+    tester.view.reset();
+  }, timeout: const Timeout(Duration(minutes: 8)));
+}

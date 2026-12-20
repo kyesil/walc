@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.vercel/
+.flutter/
+.env
+.env.*
+!.env.example
+.pgdata/
+*.jks
+*.keystore
+key.properties
+
+# İç çalışma notları ve yayımlanmayan kaynak tablolara bağlı üreticiler
+/KAPSAM.md
+/TODO.md
+/tool/
+.tools/
+/design-system/
+
+# Tasarım denetim aracının çalışma dosyaları
+.taste-skill/

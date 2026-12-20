@@ -1,0 +1,22 @@
+name: Yanlış sonuç / Wrong result
+description: Hesap beklediğiniz değeri vermiyor / A calculation is not what you expect
+labels: [calculation]
+body:
+  - type: input
+    id: module
+    attributes: { label: "Modül / Module" }
+    validations: { required: true }
+  - type: textarea
+    id: inputs
+    attributes: { label: "Girdiler ve birimler / Inputs and units" }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: "Çıkan ve beklenen sonuç / Actual and expected result" }
+    validations: { required: true }
+  - type: textarea
+    id: source
+    attributes: { label: "Beklenen değerin kaynağı / Source of the expected value" }
+  - type: input
+    id: version
+    attributes: { label: "Sürüm ve cihaz / Version and device" }
