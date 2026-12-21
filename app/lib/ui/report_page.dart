@@ -16,7 +16,6 @@ import '../core/model.dart';
 import '../core/pressure_ref.dart';
 import '../core/profile.dart';
 import '../core/settings.dart';
-import '../modules/registry.dart';
 import 'common.dart';
 import 'export.dart';
 import 'friction_units.dart';
@@ -25,6 +24,7 @@ import 'iso_view.dart';
 import 'pdf_kit.dart';
 import 'unit_field.dart' show settingsOf;
 import 'xlsx_kit.dart';
+import 'routes.dart';
 
 String fluidLabel(T t, Project p, [FrictionUnits u = const FrictionUnits(null)]) => p.fluid == 'water'
     ? '${t('Su', 'Water')} ${u.trimU(t, 'temperature', p.tempC)}'
@@ -278,8 +278,7 @@ class _ReportPageState extends State<ReportPage> {
         'sys': {'mode': 'project', 'pid': p.id},
       },
     });
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => moduleById('pump').page(np.id)));
+    pushPage(context, projectRoute('pump', np.id));
   }
 
   Future<void> _pdf(Project p, CalcResult r, double step) async {
@@ -343,6 +342,7 @@ class _ReportPageState extends State<ReportPage> {
                       color: Colors.white,
                       child: IsoView(
                           result: r,
+                          flowUnit: p.flowUnit,
                           view: isoView,
                           overlay: buildIsoOverlay(T.of(context), p, r, isoView, settings: vs)),
                     ),

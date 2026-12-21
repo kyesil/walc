@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_info.dart';
 import 'logo_data.dart';
 
-/// Logo: borudan W işareti ve "alculator". Çizim verisini scripts/icons.py üretir.
+/// Uygulama içi logo: yalnız borudan W işareti (tam logo "Walculator" yalnız tanıtım
+/// sitesinde). Çizim verisini scripts/icons.py üretir.
 class WalcLogo extends StatelessWidget {
   const WalcLogo({super.key, required this.height});
   final double height;
@@ -18,7 +19,7 @@ class WalcLogo extends StatelessWidget {
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: CustomPaint(
-          size: Size(height * logoWidth / logoHeight, height),
+          size: Size(height * logoMarkWidth / logoHeight, height),
           painter: _LogoPainter(
             dark ? const Color(0xFFF8FAFC) : const Color(0xFF1E3A5F),
             dark ? const Color(0xFF4DB1F5) : const Color(0xFF2F8FE3),
@@ -50,7 +51,6 @@ Path _path(String d) {
   return p;
 }
 
-final _letters = _path(logoLetters);
 final _strokes = [for (final (flow, w, round, d) in logoStrokes) (flow, w, round, _path(d))];
 
 class _LogoPainter extends CustomPainter {
@@ -71,7 +71,6 @@ class _LogoPainter extends CustomPainter {
           ..color = isFlow ? flow : body,
       );
     }
-    canvas.drawPath(_letters, Paint()..color = body);
   }
 
   @override

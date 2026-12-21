@@ -138,4 +138,7 @@ class FrictionUnits {
 
   /// Debi sayısı + birim.
   String flowText(T t, double stored) => '${t.trim(flow(stored))} $flowSym';
+
+  /// m³/s debiyi gösterim biriminde yazar.
+  String trimFlow(T t, double q) => '${t.trim(flowSi(q))} $flowSym';
 }

@@ -213,15 +213,20 @@ String elSubtitle(T t, ElRow r, [FrictionUnits u = const FrictionUnits(null)]) {
       'pipe' => r.spec.label(t.isTr),
       'elbow' => '${elbowKindLabel(t, e.kind)} · ${r.spec.short}',
       'reducer' => '${r.spec.short} → ${r.specOut.short}',
-      'tee' => e.spec != null && e.kind == 'branch'
-          ? '${r.spec.short} → ${r.specOut.short}'
-          : r.spec.short,
+      'tee' => [
+          e.spec != null && e.kind == 'branch' ? '${r.spec.short} → ${r.specOut.short}' : r.spec.short,
+          if (r.qDraw > 0) t('çekilen ${u.trimFlow(t, r.qDraw)}', 'draw-off ${u.trimFlow(t, r.qDraw)}'),
+        ].join(' · '),
       'custom' => [
           if (r.k > 0) 'K=${t.trim(r.k)}',
           if (e.dh > 0) u.trimU(t, 'head', e.dh),
         ].join(' · '),
-      _ => [r.spec.short, if (e.variant.isNotEmpty) e.variant, if (e.pn.isNotEmpty) e.pn]
-          .join(' · '),
+      _ => [
+          r.spec.short,
+          if (e.variant.isNotEmpty) e.variant,
+          if (e.pn.isNotEmpty) e.pn,
+          if (e.type == 'fit' && e.open < 100) t('%${e.open.round()} açık', '${e.open.round()}% open'),
+        ].join(' · '),
     }
   ];
   return parts.where((s) => s.isNotEmpty).join(' · ');
@@ -246,6 +251,11 @@ List<String> warnings(T t, Project p, CalcResult r,
   if (r.rows.any((x) => x.el.type == 'pipe' && x.re > 0 && x.re < 4000)) {
     w.add(t('Akış laminer/geçiş bölgesinde (Re < 4000).',
         'Flow is laminar/transitional (Re < 4000).'));
+  }
+  final dry = r.rows.indexWhere((x) => x.el.type == 'tee' && x.el.draw > 0 && x.qOut <= 0);
+  if (dry >= 0 && dry < r.rows.length - 1) {
+    w.add(t('Te çıkışlarından çekilen debi hattaki debiye eşit: sonraki elemanlarda akış yok.',
+        'The tees draw off the whole flow: the following elements carry no flow.'));
   }
   if (r.hTotal < 0) {
     w.add(t('Hm negatif: hat pompasız, kendi basıncı/kotu ile akar.',

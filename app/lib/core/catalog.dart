@@ -268,6 +268,55 @@ double fitK(FitDef d, double dMm, double fT) {
   return (d.ft ?? 0) * fT;
 }
 
+/// Kısılabilir mi: yalnızca vanalar (çekvalf ve diğerleri hep tam açık hesaplanır).
+bool isThrottleable(FitDef d) => d.group == 'valve';
+
+/// Açıklık oranına göre direnç tabloları: (açıklık 0–1, K). Idelchik, "Handbook of
+/// Hydraulic Resistance" — sürgülü vana h/D, küresel/tapalı ve kelebek vana kapanma
+/// açısı (açıklık = (90° − θ) / 90°).
+const _gateOpenK = [
+  (1.0, 0.0), (0.875, 0.07), (0.75, 0.26), (0.625, 0.81), (0.5, 2.06),
+  (0.375, 5.52), (0.25, 17.0), (0.125, 97.8),
+];
+const _ballOpenK = [
+  (1.0, 0.05), (8 / 9, 0.29), (7 / 9, 1.56), (6 / 9, 5.47), (5 / 9, 17.3),
+  (4 / 9, 52.6), (3 / 9, 206.0), (2 / 9, 485.0),
+];
+const _butterflyOpenK = [
+  (1.0, 0.24), (8 / 9, 0.52), (7 / 9, 1.54), (6 / 9, 3.91), (5 / 9, 10.8),
+  (4 / 9, 32.6), (3 / 9, 118.0), (2 / 9, 751.0),
+];
+
+/// Tablo değeri; ara noktalar log(K) üzerinden doğrusal, tablo altı son eğimle uzatılır.
+double _tableK(List<(double, double)> tab, double x) {
+  if (x >= tab.first.$1) return tab.first.$2;
+  for (var i = 1; i < tab.length; i++) {
+    final (x0, k0) = tab[i - 1];
+    final (x1, k1) = tab[i];
+    if (x >= x1 || i == tab.length - 1) {
+      final l0 = math.log(math.max(k0, 1e-3)), l1 = math.log(math.max(k1, 1e-3));
+      return math.exp(l0 + (l1 - l0) * (x - x0) / (x1 - x0));
+    }
+  }
+  return tab.last.$2;
+}
+
+/// Kısılmış vananın K değeri. [kOpen] tam açık K, [openPct] açıklık (%, 100 = tam açık).
+/// Tablolu vanalarda tablodaki artış tam açık K'ya eklenir (tam açıkta katalog değeri
+/// korunur); glob, köşe ve diyaframlı vanada doğrusal karakteristik varsayılır: K / x².
+double throttledK(FitDef d, double kOpen, double openPct) {
+  if (!isThrottleable(d) || openPct >= 100) return kOpen;
+  final x = (openPct.clamp(5, 100)) / 100;
+  final tab = switch (d.id) {
+    'gate' || 'knife' => _gateOpenK,
+    'ball' || 'plug' => _ballOpenK,
+    'butterfly' => _butterflyOpenK,
+    _ => null,
+  };
+  if (tab == null) return kOpen / (x * x);
+  return kOpen + math.max(0.0, _tableK(tab, x) - tab.first.$2);
+}
+
 /// Akışkanlar
 class FluidDef {
   final String id;

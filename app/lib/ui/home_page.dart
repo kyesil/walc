@@ -4,26 +4,23 @@ import 'package:material_ui/material_ui.dart';
 import '../core/model.dart';
 import '../data/store.dart';
 import '../modules/registry.dart';
-import 'account_page.dart';
-import 'about_page.dart';
 import 'common.dart';
 import 'module_scaffold.dart';
-import 'help_page.dart';
 import 'logo.dart';
-import 'settings_page.dart';
 import 'sheets.dart';
+import 'routes.dart';
 
 /// Projeyi modülüne göre açar ve "son kullanılan"lara ekler.
 void openProject(BuildContext context, Project p) {
   final m = moduleById(p.module);
   StoreScope.read(context).rememberModule(m.id);
-  Navigator.push(context, MaterialPageRoute(builder: (_) => m.page(p.id)));
+  pushPage(context, projectRoute(m.id, p.id));
 }
 
 /// Projesiz aracı açar.
 void openTool(BuildContext context, ModuleDef m) {
   StoreScope.read(context).rememberModule(m.id);
-  Navigator.push(context, MaterialPageRoute(builder: (_) => m.page(null)));
+  pushPage(context, toolRoute(m.id));
 }
 
 /// [m] modülünde yeni proje oluşturup açar.
@@ -204,12 +201,12 @@ class _HomePageState extends State<HomePage> {
             IconButton(
                 tooltip: t('Ayarlar', 'Settings'),
                 onPressed: () =>
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())),
+                    pushPage(context, settingsRoute),
                 icon: const Icon(Icons.tune)),
             IconButton(
                 tooltip: t('Hesap ve çalışma alanları', 'Account & workspaces'),
                 onPressed: () =>
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountPage())),
+                    pushPage(context, accountRoute),
                 icon: Icon(store.loggedIn ? Icons.account_circle : Icons.account_circle_outlined)),
             const SizedBox(width: 4),
           ],
@@ -375,7 +372,7 @@ class _ToolsPanel extends StatelessWidget {
           sub: compact
               ? null
               : t('Birimler, ondalıklar, basınç referansı, rapor', 'Units, decimals, pressure reference, report'),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()))),
+          onTap: () => pushPage(context, settingsRoute)),
       row(
           leading: Container(
             width: 40,
@@ -387,7 +384,7 @@ class _ToolsPanel extends StatelessWidget {
           sub: compact
               ? null
               : t('Modül kılavuzları, hesapların neye karşı denendiği', 'Module guides, what the calculations are checked against'),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpPage()))),
+          onTap: () => pushPage(context, helpRoute)),
       row(
           leading: Container(
             width: 40,
@@ -397,7 +394,7 @@ class _ToolsPanel extends StatelessWidget {
           ),
           title: t('Hakkında', 'About'),
           sub: compact ? null : t('Sürüm, kaynak kodu, lisans, destek ol', 'Version, source code, license, support'),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPage()))),
+          onTap: () => pushPage(context, aboutRoute)),
       if (samples.isNotEmpty && store.canCreate) ...[
         head(t('Örnekler', 'Examples')),
         for (final s in samples)

@@ -17,6 +17,7 @@ import 'single_model.dart';
 import 'single_report.dart';
 import 'single_results.dart';
 import 'single_widgets.dart';
+import '../../ui/routes.dart';
 
 /// Tek boru (sıvı) hesabı: dört bilinmeyen (Δp, Q, D, L), Darcy-Weisbach / Hazen-Williams.
 /// Durum `p.ext['single']` içinde ([SingleState]); her değişiklikte `store.touch(p)`.
@@ -187,9 +188,7 @@ class _SinglePageState extends State<SinglePage> {
     final t = T.of(context);
     final p = _p!;
     final c = _store.duplicate(p, t('(kopya)', '(copy)'));
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => SinglePage(projectId: c.id)),
-    );
+    replacePage(context, projectRoute('single', c.id));
   }
 
   void _showAllResults() {

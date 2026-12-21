@@ -100,6 +100,8 @@ class El {
   String fit; // fit: katalog id
   String variant; // fit: tip
   String pn; // fit: basınç sınıfı
+  double open; // fit (vana): açıklık %, 100 = tam açık
+  double draw; // tee: hesaplanmayan çıkıştan çekilen debi (m³/s, tasarım debisinde)
   String name; // custom
   double k; // custom K
   double dh; // custom sabit kayıp (m)
@@ -118,6 +120,8 @@ class El {
       this.fit = '',
       this.variant = '',
       this.pn = '',
+      this.open = 100,
+      this.draw = 0,
       this.name = '',
       this.k = 0,
       this.dh = 0,
@@ -135,6 +139,8 @@ class El {
         if (type == 'fit') 'fit': fit,
         if (variant.isNotEmpty) 'variant': variant,
         if (pn.isNotEmpty) 'pn': pn,
+        if (type == 'fit' && open < 100) 'open': open,
+        if (type == 'tee' && draw > 0) 'draw': draw,
         if (type == 'custom') 'name': name,
         if (type == 'custom') 'k': k,
         if (type == 'custom') 'dh': dh,
@@ -154,6 +160,8 @@ class El {
         fit: j['fit'] as String? ?? '',
         variant: j['variant'] as String? ?? '',
         pn: j['pn'] as String? ?? '',
+        draw: math.max(0.0, (j['draw'] as num?)?.toDouble() ?? 0),
+        open: ((j['open'] as num?)?.toDouble() ?? 100).clamp(5, 100).toDouble(),
         name: j['name'] as String? ?? '',
         k: (j['k'] as num?)?.toDouble() ?? 0,
         dh: (j['dh'] as num?)?.toDouble() ?? 0,

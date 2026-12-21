@@ -274,15 +274,22 @@ class _SpecPickerState extends State<SpecPicker> {
 
 /// Eleman ekleme / düzenleme sayfası.
 Future<ElAction?> showElementSheet(BuildContext context,
-        {required El el, required bool isNew, required PipeSpec spec, required Vec3 dir}) =>
-    _sheet<ElAction>(context, _ElementForm(el, isNew, spec, dir));
+        {required El el,
+        required bool isNew,
+        required PipeSpec spec,
+        required Vec3 dir,
+        String flowUnit = 'm³/h',
+        double? qIn}) =>
+    _sheet<ElAction>(context, _ElementForm(el, isNew, spec, dir, flowUnit, qIn));
 
 class _ElementForm extends StatefulWidget {
   final El el;
   final bool isNew;
   final PipeSpec spec;
   final Vec3 dir;
-  const _ElementForm(this.el, this.isNew, this.spec, this.dir);
+  final String flowUnit; // projenin debi birimi
+  final double? qIn; // elemana giren debi (m³/s), düzenlemede
+  const _ElementForm(this.el, this.isNew, this.spec, this.dir, this.flowUnit, this.qIn);
   @override
   State<_ElementForm> createState() => _ElementFormState();
 }
@@ -293,6 +300,7 @@ class _ElementFormState extends State<_ElementForm> {
   late final _name = TextEditingController(text: e.name);
   late final _k = TextEditingController(text: e.k == 0 ? '' : _trim(e.k));
   final _dh = TextEditingController();
+  final _draw = TextEditingController();
   String? _error;
   late FrictionUnits _u;
   String? _unitKey;
@@ -309,7 +317,12 @@ class _ElementFormState extends State<_ElementForm> {
     _unitKey = key;
     _len.text = _len0 = widget.isNew ? '' : _u.edit('length', e.len);
     _dh.text = _dh0 = e.dh == 0 ? '' : _u.edit('head', e.dh);
+    _draw.text = _draw0 = e.draw <= 0 ? '' : FrictionUnits.plain(_fu.flowSi(e.draw));
   }
+
+  /// Debi gösterimi: ayarlardaki debi birimi, yoksa projenin birimi.
+  FrictionUnits get _fu => FrictionUnits(settingsOf(context), projectFlowUnit: widget.flowUnit);
+  String _draw0 = '';
 
   /// Hızlı uzunluk seçenekleri (gösterilen birimde).
   List<double> get _quickLengths => switch (_u.sym('length')) {
@@ -322,7 +335,7 @@ class _ElementFormState extends State<_ElementForm> {
 
   @override
   void dispose() {
-    for (final c in [_len, _name, _k, _dh]) {
+    for (final c in [_len, _name, _k, _dh, _draw]) {
       c.dispose();
     }
     super.dispose();
@@ -338,6 +351,22 @@ class _ElementFormState extends State<_ElementForm> {
           return;
         }
         if (_len.text != _len0) e.len = _u.back('length', n);
+      }
+      if (e.type == 'tee' && _draw.text != _draw0) {
+        final n = _draw.text.trim().isEmpty ? 0.0 : parseNum(_draw.text);
+        if (n == null || n < 0) {
+          setState(() => _error = t('Geçerli bir debi girin', 'Enter a valid flow'));
+          return;
+        }
+        final q = n == 0 ? 0.0 : flowToM3s(_fu.flowBack(n), widget.flowUnit);
+        final qIn = widget.qIn;
+        if (qIn != null && q > qIn * (1 + 1e-9)) {
+          setState(() => _error = t(
+              'Çekilen debi, te\'ye gelen debiden (${_fu.trimFlow(t, qIn)}) büyük olamaz',
+              'The draw-off cannot exceed the flow reaching the tee (${_fu.trimFlow(t, qIn)})'));
+          return;
+        }
+        e.draw = q;
       }
       if (e.type == 'custom' && e.rec == null) {
         e.name = _name.text.trim();
@@ -425,10 +454,27 @@ class _ElementFormState extends State<_ElementForm> {
                     e.spec = v == '=' ? null : PipeSpec(widget.spec.series, v))),
           ],
           SectionTitle(e.kind == 'branch'
+              ? t('Düz çıkıştan çekilen debi', 'Flow drawn at the straight outlet')
+              : t('Branştan çekilen debi', 'Flow drawn at the branch')),
+          NumField(_draw, t('Çekilen debi (boş = kapalı çıkış)', 'Draw-off flow (empty = closed outlet)'),
+              suffix: _fu.flowSym),
+          const SizedBox(height: 6),
+          Text(
+              [
+                t('Bu çıkıştan çıkan debi hattan düşülür; sonraki elemanlar kalan debiyle hesaplanır.',
+                    'This flow leaves the line here; the following elements carry the remainder.'),
+                if (widget.qIn != null)
+                  t('Te\'ye gelen debi: ${_fu.trimFlow(t, widget.qIn!)}.',
+                      'Flow reaching the tee: ${_fu.trimFlow(t, widget.qIn!)}.'),
+              ].join(' '),
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+          SectionTitle(e.kind == 'branch'
               ? (isNew
                   ? t('Branş yönü — dokun ve ekle', 'Branch direction — tap to add')
                   : t('Branş yönü', 'Branch direction'))
-              : t('Kör branş yönü', 'Capped branch direction')),
+              : (e.draw > 0 || _draw.text.trim().isNotEmpty
+                  ? t('Branş yönü', 'Branch direction')
+                  : t('Kör branş yönü', 'Capped branch direction'))),
           DirPad(
               options: turnOptions(widget.dir),
               selected: isNew ? null : e.to,
@@ -450,9 +496,46 @@ class _ElementFormState extends State<_ElementForm> {
         ]);
       case 'fit':
         final d = fitById(e.fit);
-        final k = fitK(d, widget.spec.idMm, fT(widget.spec.idMm));
+        final k0 = fitK(d, widget.spec.idMm, fT(widget.spec.idMm));
+        final k = throttledK(d, k0, e.open);
         body.addAll([
           _Header(d.name(t.isTr), '${widget.spec.label(t.isTr)} · K = ${t.n(k)}', glyph),
+          if (isThrottleable(d)) ...[
+            SectionTitle(t('Açıklık (kısma)', 'Opening (throttling)')),
+            Row(children: [
+              Expanded(
+                child: Slider(
+                  value: e.open.clamp(10, 100).toDouble(),
+                  min: 10,
+                  max: 100,
+                  divisions: 18,
+                  label: '%${e.open.round()}',
+                  semanticFormatterCallback: (v) => t('Yüzde ${v.round()} açık', '${v.round()} percent open'),
+                  onChanged: (v) => setState(() => e.open = v.roundToDouble()),
+                ),
+              ),
+              SizedBox(
+                width: 64,
+                child: Text(t('%${e.open.round()}', '${e.open.round()}%'),
+                    textAlign: TextAlign.end, style: Theme.of(context).textTheme.titleMedium),
+              ),
+            ]),
+            _Chips<double>(
+                const [100, 75, 50, 25],
+                e.open,
+                (v) => v == 100 ? t('Tam açık', 'Fully open') : t('%${v.round()}', '${v.round()}%'),
+                (v) => setState(() => e.open = v)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                e.open >= 100
+                    ? t('Tam açık K = ${t.n(k0)}', 'Fully open K = ${t.n(k0)}')
+                    : t('Tam açık K = ${t.n(k0)} → kısılmış K = ${t.n(k)} (×${t.n(k / k0, 1)})',
+                        'Fully open K = ${t.n(k0)} → throttled K = ${t.n(k)} (×${t.n(k / k0, 1)})'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
           if (d.specs.isNotEmpty) ...[
             SectionTitle(t('Tip', 'Type')),
             _Chips<String>(d.specs, e.variant, (v) => v,

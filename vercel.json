@@ -10,7 +10,8 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/donate", "destination": "/api" },
-    { "source": "/panel", "destination": "/panel/index.html" }
+    { "source": "/panel", "destination": "/panel/index.html" },
+    { "source": "/app/:path*", "destination": "/app/index.html" }
   ],
   "redirects": [
     { "source": "/", "has": [{ "type": "query", "key": "lang", "value": "tr" }], "destination": "/tr/", "permanent": true },

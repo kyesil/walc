@@ -96,8 +96,10 @@ IsoLayout layoutIso(CalcResult r, Size size, T t,
         stub = e.kind == 'branch'
             ? pos + row.dirIn * 0.55
             : pos + turn(row.dirIn, e.to, 90) * 0.55;
+        if (row.qDraw > 0) label = 'Q ${u.trimFlow(t, row.qDraw)}';
       default:
         pos = pos + row.dirIn * 1.0;
+        if (e.type == 'fit' && e.open < 100) label = t('%${e.open.round()}', '${e.open.round()}%');
     }
     raw.add((row, a, pos, stub, label));
   }
@@ -320,6 +322,9 @@ class IsoView extends StatefulWidget {
 
   /// Show the colour legend over the drawing.
   final bool legend;
+
+  /// Projenin debi birimi (te çekiş etiketleri).
+  final String flowUnit;
   const IsoView({
     super.key,
     required this.result,
@@ -329,6 +334,7 @@ class IsoView extends StatefulWidget {
     this.overlay = const IsoOverlay(),
     this.highlight = const {},
     this.legend = true,
+    this.flowUnit = 'm³/h',
   });
 
   @override
@@ -363,7 +369,7 @@ class _IsoViewState extends State<IsoView> {
     final w = widget;
     return LayoutBuilder(builder: (context, c) {
       final size = Size(c.maxWidth, c.maxHeight);
-      final layout = layoutIso(w.result, size, t, u: FrictionUnits(settingsOf(context)));
+      final layout = layoutIso(w.result, size, t, u: FrictionUnits(settingsOf(context), projectFlowUnit: w.flowUnit));
       final paint = RepaintBoundary(
         child: CustomPaint(
           size: size,
@@ -533,7 +539,13 @@ class _IsoPainter extends CustomPainter {
     }
     _stations(canvas, placed);
     for (final (i, s) in l.segs.indexed) {
-      if (s.label != null) _label(canvas, s, s.label!, placed, above: true);
+      if (s.label != null) {
+        if (s.row.el.type == 'tee' && s.stub != null) {
+          _stubLabel(canvas, s, s.label!, placed);
+        } else {
+          _label(canvas, s, s.label!, placed, above: true);
+        }
+      }
       if (i < ov.labels.length && ov.labels[i] != null) {
         _label(canvas, s, ov.labels[i]!, placed, above: false, swatch: _valueColor(i));
       }
@@ -619,9 +631,13 @@ class _IsoPainter extends CustomPainter {
           final rOut = rW(row.specOut);
           final branchR = row.el.kind == 'branch' ? rOut : r;
           if (s.ws != null) {
+            // çekiş varsa ağız açık (akış çıkar), yoksa kör flanşla kapalı
+            final open = row.qDraw > 0;
             sc.tube(s.wa, s.ws!, r * (row.el.kind == 'branch' ? 1 : 0.92), m,
-                capA: IsoCap.none, capB: IsoCap.closed);
-            collars.tube(s.ws! - stubDir * (r * 0.12), s.ws!, r * 1.55, pal.zinc, bolts: 4);
+                capA: IsoCap.none, capB: open ? IsoCap.open : IsoCap.closed);
+            if (!open) {
+              collars.tube(s.ws! - stubDir * (r * 0.12), s.ws!, r * 1.55, pal.zinc, bolts: 4);
+            }
           }
           final runDir = row.el.kind == 'branch' ? d : d;
           final brDir = row.el.kind == 'branch' ? out : stubDir;
@@ -845,6 +861,21 @@ class _IsoPainter extends CustomPainter {
               fontFeatures: const [FontFeature.tabularFigures()])),
       textDirection: TextDirection.ltr)
     ..layout();
+
+  /// Te'nin yan çıkışından çekilen debi: çıkış ucunun ötesinde, akış yönünde.
+  void _stubLabel(Canvas canvas, IsoSeg s, String text, List<Rect> placed) {
+    final d = s.stub! - s.a;
+    if (d.distance < 1) return;
+    final u = d / d.distance;
+    final tp = _tp(text, 12.5 * _ls, cs.tertiary, bold: true);
+    final reach = (tp.width.abs() * u.dx.abs() + tp.height * u.dy.abs()) / 2 + 10 * _ls;
+    final c = s.stub! + u * reach;
+    final rect = Rect.fromCenter(center: c, width: tp.width + 6 * _ls, height: tp.height + 2 * _ls);
+    placed.add(rect);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(4 * _ls)),
+        Paint()..color = cs.surface.withValues(alpha: 0.88));
+    tp.paint(canvas, Offset(rect.left + 3 * _ls, c.dy - tp.height / 2));
+  }
 
   void _label(Canvas canvas, IsoSeg s, String text, List<Rect> placed,
       {required bool above, Color? swatch}) {

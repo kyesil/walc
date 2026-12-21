@@ -14,10 +14,10 @@ import '../../ui/module_scaffold.dart';
 import '../../ui/unit_field.dart';
 import '../../ui/xlsx_kit.dart';
 import 'gas_core.dart';
-import 'gas_page.dart';
 import 'gas_state.dart';
 import 'gas_user.dart';
 import 'gas_widgets.dart';
+import '../../ui/routes.dart';
 
 Color _accent(ColorScheme cs) => cs.brightness == Brightness.dark ? const Color(0xFFFCD34D) : const Color(0xFFB45309);
 
@@ -285,7 +285,7 @@ class _GasPropsPageState extends State<GasPropsPage> {
       module: 'gas',
       ext: {'gas': doc.toJson()},
     );
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GasPage(projectId: p.id)));
+    pushPage(context, projectRoute('gas', p.id));
   }
 
   @override

@@ -18,6 +18,7 @@ import 'iso_view.dart';
 import 'report_page.dart';
 import 'sheets.dart';
 import 'unit_field.dart' show settingsOf;
+import 'routes.dart';
 
 class EditorPage extends StatefulWidget {
   final String projectId;
@@ -116,7 +117,8 @@ class _EditorPageState extends State<EditorPage> {
     if (!quick) {
       if (!mounted) return;
       final res =
-          await showElementSheet(context, el: el, isNew: true, spec: spec, dir: dir);
+          await showElementSheet(context,
+              el: el, isNew: true, spec: spec, dir: dir, flowUnit: p.flowUnit);
       if (res == null) return;
       el = res.el;
     }
@@ -149,7 +151,7 @@ class _EditorPageState extends State<EditorPage> {
     final row = calculate(p).rows[idx];
     final draft = El.fromJson(el.toJson());
     final res = await showElementSheet(context,
-        el: draft, isNew: false, spec: row.spec, dir: row.dirIn);
+        el: draft, isNew: false, spec: row.spec, dir: row.dirIn, flowUnit: p.flowUnit, qIn: row.qIn);
     if (res == null) return;
     _snapshot(p);
     switch (res.action) {
@@ -215,8 +217,7 @@ class _EditorPageState extends State<EditorPage> {
     _changed(p);
   }
 
-  void _openReport(Project p) => Navigator.push(
-      context, MaterialPageRoute(builder: (_) => ReportPage(p.id)));
+  void _openReport(Project p) => pushPage(context, reportRoute(p.id));
 
   @override
   Widget build(BuildContext context) {
@@ -252,6 +253,7 @@ class _EditorPageState extends State<EditorPage> {
                 key: _isoKey,
                 child: IsoView(
                   result: r,
+                  flowUnit: p.flowUnit,
                   selectedId: _sel,
                   view: view,
                   overlay: overlay,
@@ -288,6 +290,7 @@ class _EditorPageState extends State<EditorPage> {
         );
     final list = _ElList(
       rows: r.rows,
+      flowUnit: p.flowUnit,
       selected: _sel,
       band: band,
       canEdit: canEdit,
@@ -558,8 +561,10 @@ class _ElList extends StatelessWidget {
   final bool canEdit;
   final ValueChanged<El> onTap;
   final void Function(int, int) onReorder;
+  final String flowUnit;
   const _ElList(
       {required this.rows,
+      this.flowUnit = 'm³/h',
       required this.selected,
       required this.band,
       required this.canEdit,
@@ -570,7 +575,7 @@ class _ElList extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = T.of(context);
     final cs = Theme.of(context).colorScheme;
-    final u = FrictionUnits(settingsOf(context));
+    final u = FrictionUnits(settingsOf(context), projectFlowUnit: flowUnit);
     if (rows.isEmpty) {
       return Center(
           child: Text(t('Eleman yok', 'No elements'),

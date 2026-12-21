@@ -69,8 +69,16 @@ class ElRow {
   final double dz; // m
   final Vec3 dirIn;
   final Vec3 dirOut;
+
+  /// Elemana giren ve çıkan debi (m³/s); te'de yan çıkıştan çekilen kadar azalır.
+  final double qIn;
+  final double qOut;
   ElRow(this.el, this.spec, this.specOut, this.dMm, this.v, this.re, this.f, this.k,
-      this.hf, this.len, this.dz, this.dirIn, this.dirOut);
+      this.hf, this.len, this.dz, this.dirIn, this.dirOut, {this.qIn = 0, double? qOut})
+      : qOut = qOut ?? qIn;
+
+  /// Te'nin yan çıkışından çekilen debi (m³/s).
+  double get qDraw => math.max(0.0, qIn - qOut);
 }
 
 class CalcResult {
@@ -113,7 +121,10 @@ double _area(double dMm) => math.pi * math.pow(dMm / 1000, 2) / 4;
 /// [qOverride] verilirse (m3/s) sistem eğrisi için farklı debide hesaplar.
 CalcResult calculate(Project p, {double? qOverride}) {
   final qDesign = flowToM3s(p.flow, p.flowUnit);
-  final q = qOverride ?? qDesign;
+  final q0 = qOverride ?? qDesign;
+  // Yan çıkışlardan çekilen debiler sistem eğrisinde debiyle orantılı ölçeklenir.
+  final drawScale = qOverride == null || qDesign <= 0 ? 1.0 : qOverride / qDesign;
+  var q = q0;
   final rho = p.rho, nu = p.nu;
   var spec = p.startSpec.copy();
   var dir = dirVec(p.startDir);
@@ -130,6 +141,7 @@ CalcResult calculate(Project p, {double? qOverride}) {
     final re = nu > 0 ? v * d / 1000 / nu : 0.0;
     final specIn = spec;
     final dirIn = dir;
+    final qIn = q;
     double k = 0, hf = 0, f = 0, len = 0, dz = 0, dCalc = d, vCalc = v;
 
     switch (e.type) {
@@ -164,6 +176,8 @@ CalcResult calculate(Project p, {double? qOverride}) {
           k = 20 * fT(d);
           hf = k * hv(v);
         }
+        // hesaplanmayan çıkıştan çekilen debi: sonraki elemanlar kalan debiyle hesaplanır
+        if (e.draw > 0) q = math.max(0.0, q - e.draw * drawScale);
       case 'reducer':
         if (e.spec != null) {
           final d2 = e.spec!.idMm;
@@ -174,7 +188,8 @@ CalcResult calculate(Project p, {double? qOverride}) {
           spec = e.spec!.copy();
         }
       case 'fit':
-        k = fitK(fitById(e.fit), d, fT(d));
+        final fd = fitById(e.fit);
+        k = throttledK(fd, fitK(fd, d, fT(d)), e.open);
         hf = k * hv(v);
       case 'custom':
         // kütüphaneden eklenen eleman: K projedeki tanımdan (çap / Re'ye bağlı olabilir)
@@ -191,11 +206,12 @@ CalcResult calculate(Project p, {double? qOverride}) {
     if (e.type != 'pipe') hMinor += hf;
     z += dz;
     rows.add(ElRow(e, specIn, spec, dCalc, vCalc,
-        nu > 0 ? vCalc * dCalc / 1000 / nu : 0, f, k, hf, len, dz, dirIn, dir));
+        nu > 0 ? vCalc * dCalc / 1000 / nu : 0, f, k, hf, len, dz, dirIn, dir,
+        qIn: qIn, qOut: q));
   }
 
   final hPressure = (p.p2Bar - p.p1Bar) * 1e5 / (rho * gravity);
-  return CalcResult(rows, q, rho, nu, totalLen, hMajor, hMinor, z, hPressure,
+  return CalcResult(rows, q0, rho, nu, totalLen, hMajor, hMinor, z, hPressure,
       vel(spec.idMm), vMax, vMin.isFinite ? vMin : 0, spec, dir, p.pumpEff);
 }
 
