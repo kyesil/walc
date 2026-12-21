@@ -16,6 +16,7 @@ import '../../data/store.dart';
 import '../../ui/xlsx_kit.dart';
 import '../../ui/image_copy.dart';
 import '../../ui/common.dart';
+import '../../ui/project_widgets.dart';
 import '../../ui/export.dart';
 import '../../ui/unit_field.dart';
 import 'inp_reader.dart';
@@ -702,7 +703,10 @@ class _NetworkPageState extends State<NetworkPage> {
           final panelW = c.maxWidth >= 1100 ? 420.0 : 360.0;
           return Scaffold(
             appBar: AppBar(
-              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              titleSpacing: p == null ? null : 0,
+              title: p == null
+                  ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)
+                  : ProjectTitle(p, fallback: t('Şebeke', 'Network')),
               bottom: PreferredSize(
                 preferredSize: const Size.fromHeight(3),
                 child: Container(height: 3, color: accent),
@@ -720,6 +724,7 @@ class _NetworkPageState extends State<NetworkPage> {
                     onPressed: ed.canRedo ? ed.redo : null,
                   ),
                 ],
+                if (p != null) ProjectNoteButton(p),
                 _runButton(t, compact: !wide),
                 _overflow(t),
                 const SizedBox(width: 4),

@@ -120,7 +120,6 @@ class _TankPageState extends State<TankPage> {
     final p = _p;
     final st = settingsOf(context);
     final report = buildTankReport(t, st, s);
-    final title = p == null || p.name.isEmpty ? t('Tank', 'Tank') : p.name;
     final accent = cs.brightness == Brightness.dark
         ? const Color(0xFF4ADE9F)
         : const Color(0xFF047857);
@@ -154,7 +153,8 @@ class _TankPageState extends State<TankPage> {
     };
 
     return ModuleScaffold(
-      title: title,
+      title: t('Tank', 'Tank'),
+      project: p,
       accent: accent,
       actions: [
         IconButton(

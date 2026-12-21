@@ -314,7 +314,8 @@ class _GasViewState extends State<_GasView> {
     final title = widget.project.name.trim().isEmpty ? t('Gaz hattı', 'Gas line') : widget.project.name.trim();
 
     return ModuleScaffold(
-      title: title,
+      title: t('Gaz hattı', 'Gas line'),
+      project: widget.project,
       accent: gasAccent(cs),
       actions: [
         IconButton(

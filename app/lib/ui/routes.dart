@@ -5,7 +5,7 @@
 /// - `/{modül}/{projeId}` projeli modül (friction, single, gas, network, pump, …)
 /// - `/friction/{projeId}/report` sürtünme kaybı raporu
 /// - `/{araç}` projesiz araç (convert, gasprops, db)
-/// - `/settings`, `/account`, `/help`, `/about`
+/// - `/settings`, `/account`, `/help`, `/about`, `/trash`
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +16,7 @@ import 'about_page.dart';
 import 'common.dart';
 import 'account_page.dart';
 import 'help_page.dart';
+import 'project_widgets.dart';
 import 'home_page.dart';
 import 'report_page.dart';
 import 'settings_page.dart';
@@ -28,6 +29,7 @@ const settingsRoute = '/settings';
 const accountRoute = '/account';
 const helpRoute = '/help';
 const aboutRoute = '/about';
+const trashRoute = '/trash';
 
 /// Rota adını sayfaya çevirir; tanınmayan veya silinmiş projeye giden ad için null.
 Widget? pageForRoute(String? name, Store store) {
@@ -44,6 +46,8 @@ Widget? pageForRoute(String? name, Store store) {
       return const HelpPage();
     case 'about' when seg.length == 1:
       return const AboutPage();
+    case 'trash' when seg.length == 1:
+      return const TrashPage();
   }
   final m = modules.where((m) => m.id == seg.first).firstOrNull;
   if (m == null) return null;
@@ -51,7 +55,7 @@ Widget? pageForRoute(String? name, Store store) {
   if (seg.length < 2) return null;
   final p = store.byId(seg[1]);
   if (p == null || p.deleted || moduleById(p.module).id != m.id) return null;
-  if (seg.length == 2) return m.page(p.id);
+  if (seg.length == 2) return ProjectGuard(projectId: p.id, child: m.page(p.id));
   if (seg.length == 3 && seg[2] == 'report' && m.id == 'friction') return ReportPage(p.id);
   return null;
 }

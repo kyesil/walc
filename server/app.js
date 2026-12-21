@@ -416,7 +416,7 @@ route('POST', '/v1/sync', async (q, ctx) => {
     changes: rows.map((r) => ({
       id: r.id,
       name: r.name,
-      data: r.deleted ? {} : r.data,
+      data: r.data, // silinen kayıt da verisiyle gider: diğer cihazların çöp kutusunda geri yüklenebilir
       updatedAt: Number(r.client_updated_at),
       deleted: r.deleted,
       updatedBy: r.updated_by || '',

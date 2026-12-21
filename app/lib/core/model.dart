@@ -206,6 +206,10 @@ class Project {
   int updatedAt; // ms
   bool dirty;
   bool deleted;
+
+  /// Çöp kutusundan da kaldırıldı (kalıcı silindi). Bulut kaydında sunucuya silindi
+  /// olarak gider; çöp kutusunda görünmez.
+  bool purged;
   String updatedBy;
 
   Project({
@@ -230,6 +234,7 @@ class Project {
     int? updatedAt,
     this.dirty = true,
     this.deleted = false,
+    this.purged = false,
     this.updatedBy = '',
   })  : id = id ?? newId(),
         startSpec = startSpec ?? PipeSpec('steel_sch40', 'DN50'),
@@ -266,6 +271,7 @@ class Project {
         'pumpEff': pumpEff,
         'els': [for (final e in els) e.toJson()],
         'ext': ext,
+        if (purged) 'purged': true,
       };
 
   void applyData(Map<String, dynamic> d) {
@@ -290,6 +296,7 @@ class Project {
         El.fromJson(Map<String, dynamic>.from(e as Map))
     ];
     ext = deepCopyJson(d['ext']);
+    purged = d['purged'] == true;
   }
 
   /// Yerel depolama biçimi.

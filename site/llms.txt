@@ -1,12 +1,14 @@
 # Walculator
 
-> Free, GPL-3.0 application for pipe, pump and fluid calculations. Runs in a web browser, in Turkish and English.
+> Free, GPL-3.0 application for pipe, pump and fluid calculations. Runs in a web browser and on iPhone, iPad and Android, in Turkish and English.
 
 ## Pages
 
 - [English](https://walc.yesil.dev/): pipe pressure drop, pump head and water networks, with a live EPANET demo
 - [Türkçe](https://walc.yesil.dev/tr/): boru basınç kaybı, pompa basma yüksekliği ve su şebekesi
 - [The app](https://walc.yesil.dev/app/)
+- [App Store](https://apps.apple.com/app/walculator/id6849903152)
+- [Google Play](https://play.google.com/store/apps/details?id=dev.yesil.walc)
 - [Privacy](https://walc.yesil.dev/privacy/)
 
 ## Methods

@@ -39,6 +39,10 @@ export function page(d, head, lang = 'en') {
   const more = n(st[80].kwh - st[100].kwh, 0);
   const part = n(((st[50].kwh - st[65].kwh) / (st[50].kwh - st[80].kwh)) * 100, 0);
   const APP = '/app/', SRC = 'https://github.com/kyesil/walc';
+  const IOS = `https://apps.apple.com/${lang === 'tr' ? 'tr/' : ''}app/walculator/id6849903152`;
+  const PLAY = `https://play.google.com/store/apps/details?id=dev.yesil.walc${lang === 'tr' ? '&amp;hl=tr' : ''}`;
+  const ios = (en, tr, cls = 'link') => t('a', `class="${cls}" href="${IOS}" rel="noopener"`, en, tr);
+  const play = (en, tr, cls = 'link') => t('a', `class="${cls}" href="${PLAY}" rel="noopener"`, en, tr);
 
   /** one screenshot, light and dark, in the page's language */
   const shot = (name, w, h, alt, altTr, extra = '') => `<picture>
@@ -221,7 +225,7 @@ ${head(lang)}
           <div class="ly-piece hp-result">${piece(`hero-${k}-result`, ...r, '', i ? ' loading="lazy"' : '')}</div>
         </div>`).join('\n        ')}
       </div>
-      <div class="span-3 start-10 hero__cta">${open('')}</div>
+      <div class="span-3 start-10 hero__cta">${open('')}<p class="hero__stores">${t('span', '', 'Also on ', 'Telefonda: ')}${ios('App Store', 'App Store')}${t('span', '', ' and ', ' ve ')}${play('Google Play', 'Google Play')}</p></div>
     </div></div>
   </section>
 
@@ -402,7 +406,7 @@ ${head(lang)}
           <pre class="ui-code__pre"><code>${sourceCode()}</code></pre>
         </div>
         <ul class="rows">
-          <li>${t('span', 'class="rows__name"', 'Where it runs', 'Nerede çalışır')}${t('span', 'class="rows__value"', 'In the browser now', 'Şimdi tarayıcıda')}${t('p', '', 'The Android and iOS versions are being prepared for the stores.', 'Android ve iOS sürümleri mağazalar için hazırlanıyor.')}</li>
+          <li>${t('span', 'class="rows__name"', 'Where it runs', 'Nerede çalışır')}${t('span', 'class="rows__value"', 'Browser, iPhone, iPad, Android', 'Tarayıcı, iPhone, iPad, Android')}<p>${ios('App Store', 'App Store')}${t('span', '', ' for iPhone and iPad, ', ': iPhone ve iPad; ')}${play('Google Play', 'Google Play')}${t('span', '', ' for Android phones and tablets.', ': Android telefon ve tablet.')}</p></li>
           <li>${t('span', 'class="rows__name"', 'Offline', 'Çevrimdışı')}${t('span', 'class="rows__value"', 'Yes, once installed', 'Evet, kurulduktan sonra')}</li>
           <li>${t('span', 'class="rows__name"', 'Your data', 'Verileriniz')}${t('span', 'class="rows__value"', 'On your device', 'Cihazınızda')}${t('p', '', 'No ads and no trackers. An account is optional, for sharing projects with a team.', 'Reklam ve izleme kodu yok. Hesap isteğe bağlıdır, projeleri ekiple paylaşmak içindir.')}</li>
         </ul>
@@ -416,9 +420,10 @@ ${head(lang)}
     <div class="closing__cta close--type">
       <div class="section-head">
         ${t('h2', 'id="close-h"', 'Start with your own line', 'Kendi hattınızla başlayın')}
-        ${t('p', '', 'It runs in the browser, free, with no account.', 'Tarayıcıda çalışır, ücretsizdir, hesap açmanız gerekmez.')}
+        ${t('p', '', 'It runs in the browser and on phones, free, with no account.', 'Tarayıcıda ve telefonda çalışır, ücretsizdir, hesap açmanız gerekmez.')}
       </div>
       ${open(' btn--xl btn--wide')}
+      <div class="btn-row closing__stores">${ios('Download on the App Store', 'App Store\'dan indirin', 'btn btn--secondary')}${play('Get it on Google Play', 'Google Play\'den indirin', 'btn btn--secondary')}</div>
     </div>
     <div class="closing__links">
       <div class="grid">
@@ -426,7 +431,7 @@ ${head(lang)}
           <a class="nav__logo" href="#top">${logo('walc-logo')}</a>
           ${t('p', 'class="footer__lede"', 'Pipe, pump, gas, channel and tank calculations.', 'Boru, pompa, gaz, kanal ve tank hesapları.')}
         </div>
-        <div class="span-2 start-7 footer__col">${t('h3', '', 'App', 'Uygulama')}<ul><li>${t('a', 'href="#demo"', 'Demo', 'Demo')}</li><li>${t('a', 'href="#modules"', 'Modules', 'Modüller')}</li><li>${t('a', 'href="#checks"', 'Checks', 'Doğrulama')}</li><li>${t('a', 'href="#faq"', 'Questions', 'Sorular')}</li></ul></div>
+        <div class="span-2 start-7 footer__col">${t('h3', '', 'App', 'Uygulama')}<ul><li>${t('a', 'href="#demo"', 'Demo', 'Demo')}</li><li>${t('a', 'href="#modules"', 'Modules', 'Modüller')}</li><li>${t('a', 'href="#checks"', 'Checks', 'Doğrulama')}</li><li>${t('a', 'href="#faq"', 'Questions', 'Sorular')}</li><li><a href="${IOS}" rel="noopener">App Store</a></li><li><a href="${PLAY}" rel="noopener">Google Play</a></li></ul></div>
         <div class="span-2 footer__col">${t('h3', '', 'Project', 'Proje')}<ul><li><a href="${SRC}">GitHub</a></li><li>${t('a', `href="${SRC}/blob/main/LICENSE"`, 'Licence', 'Lisans')}</li><li>${t('a', 'href="/donate?from=site"', 'Support', 'Destek')}</li></ul></div>
         <div class="span-2 footer__col">${t('h3', '', 'Developer', 'Geliştirici')}<ul><li><a href="https://yesil.dev">yesil.dev</a></li><li>${t('a', 'href="/privacy/"', 'Privacy', 'Gizlilik')}</li></ul></div>
       </div>

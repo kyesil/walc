@@ -24,9 +24,11 @@ const jsonLd = (lang, x) => JSON.stringify({
     { '@type': 'WebPage', '@id': `${x.url}#webpage`, url: x.url, name: x.title, description: x.description, inLanguage: lang, isPartOf: { '@id': `${ROOT}#website` }, mainEntity: { '@id': `${ROOT}#software` } },
     {
       '@type': 'SoftwareApplication', '@id': `${ROOT}#software`, name: 'Walculator', url: ROOT, description: x.description,
-      applicationCategory: 'UtilitiesApplication', operatingSystem: 'Web browser', inLanguage: ['en', 'tr'], isAccessibleForFree: true,
+      applicationCategory: 'UtilitiesApplication', operatingSystem: 'Web browser, iOS, iPadOS, Android', inLanguage: ['en', 'tr'], isAccessibleForFree: true,
       license: 'https://www.gnu.org/licenses/gpl-3.0.html', featureList: x.features,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', url: `${ROOT}app/` },
+      sameAs: ['https://apps.apple.com/app/walculator/id6849903152', 'https://play.google.com/store/apps/details?id=dev.yesil.walc'],
+      installUrl: ['https://apps.apple.com/app/walculator/id6849903152', 'https://play.google.com/store/apps/details?id=dev.yesil.walc'],
       author: { '@type': 'Organization', name: 'yesil.dev', url: 'https://yesil.dev' },
     },
   ],

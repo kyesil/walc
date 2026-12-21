@@ -11,6 +11,7 @@ import '../core/profile.dart';
 import '../data/db/fitting_library.dart';
 import '../data/db/user_db.dart';
 import 'common.dart';
+import 'project_widgets.dart';
 import 'friction_units.dart';
 import 'friction_widgets.dart';
 import 'iso_shapes.dart';
@@ -208,15 +209,6 @@ class _EditorPageState extends State<EditorPage> {
         }
       });
 
-  Future<void> _rename(Project p) async {
-    final t = T.of(context);
-    final name = await promptText(context,
-        title: t('Hat adı', 'Line name'), initial: p.name, label: t('Ad', 'Name'));
-    if (name == null || name.isEmpty) return;
-    p.name = name;
-    _changed(p);
-  }
-
   void _openReport(Project p) => pushPage(context, reportRoute(p.id));
 
   @override
@@ -331,15 +323,9 @@ class _EditorPageState extends State<EditorPage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: InkWell(
-          onTap: canEdit ? () => _rename(p) : null,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-            child: Text(p.name, overflow: TextOverflow.ellipsis),
-          ),
-        ),
+        title: ProjectTitle(p, fallback: t('Hat', 'Line'), onChanged: () => _changed(p)),
         actions: [
+          ProjectNoteButton(p, onChanged: () => _changed(p)),
           if (canEdit)
             IconButton(
                 tooltip: t('Geri al', 'Undo'),

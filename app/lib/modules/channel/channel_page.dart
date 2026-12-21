@@ -89,9 +89,6 @@ class _ChannelPageState extends State<ChannelPage> {
     final cs = Theme.of(context).colorScheme;
     final st = _st!;
     final p = _p;
-    final title = p == null
-        ? t('Açık kanal', 'Open channel')
-        : (p.name.isEmpty ? t('Açık kanal', 'Open channel') : p.name);
     final accent = cs.brightness == Brightness.dark
         ? const Color(0xFF7DD3FC)
         : const Color(0xFF0369A1);
@@ -112,7 +109,8 @@ class _ChannelPageState extends State<ChannelPage> {
     }
 
     return ModuleScaffold(
-      title: title,
+      title: t('Açık kanal', 'Open channel'),
+      project: p,
       accent: accent,
       actions: [
         IconButton(

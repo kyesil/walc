@@ -15,6 +15,7 @@ import '../../core/model.dart';
 import '../../core/settings.dart';
 import '../../data/store.dart';
 import '../../ui/common.dart';
+import '../../ui/project_widgets.dart';
 import '../../ui/db_pickers.dart';
 import '../../ui/image_copy.dart';
 import '../../ui/module_scaffold.dart';
@@ -285,9 +286,10 @@ class _PumpPageState extends State<PumpPage> with SingleTickerProviderStateMixin
     final calc = PumpCalc.run(d, projectPoints: _livePoints());
     final s = settingsOf(context);
     final steps = _steps(t, s, store, calc);
-    final title = p.name.isEmpty ? t('Pompa', 'Pump') : p.name;
 
+    final titleW = ProjectTitle(p, fallback: t('Pompa', 'Pump'));
     final actions = <Widget>[
+      ProjectNoteButton(p),
       IconButton(
         tooltip: t('Pompa kütüphanesi', 'Pump library'),
         onPressed: () => _openLibrary(calc),
@@ -315,13 +317,14 @@ class _PumpPageState extends State<PumpPage> with SingleTickerProviderStateMixin
       final size = sizeClassOf(c.maxWidth);
       if (size == SizeClass.wide) {
         return Scaffold(
-          appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: actions),
+          appBar: AppBar(titleSpacing: 0, title: titleW, actions: actions),
           body: SafeArea(child: _wide(t, steps, calc)),
         );
       }
       return Scaffold(
         appBar: AppBar(
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          titleSpacing: 0,
+          title: titleW,
           actions: actions,
           bottom: TabBar(
             controller: _tabs,

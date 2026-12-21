@@ -7,6 +7,7 @@ import '../modules/registry.dart';
 import 'common.dart';
 import 'module_scaffold.dart';
 import 'logo.dart';
+import 'project_widgets.dart';
 import 'sheets.dart';
 import 'routes.dart';
 
@@ -29,8 +30,22 @@ void newProject(BuildContext context, ModuleDef m) {
   final t = T.of(context);
   final n = store.visibleProjects.where((p) => moduleById(p.module).id == m.id).length + 1;
   final base = m.id == 'friction' ? t('Hat', 'Line') : m.title(t);
-  openProject(context, store.create('$base $n', module: m.id));
+  final p = store.create('$base $n', module: m.id);
+  store.markFresh(p); // hiçbir şey değişmeden çıkılırsa kayıt silinir
+  openProject(context, p);
 }
+
+/// Aramada büyük/küçük harf ve Türkçe I/İ farkını yok sayar.
+String _fold(String s) => s
+    .replaceAll('İ', 'i')
+    .replaceAll('I', 'ı')
+    .toLowerCase()
+    .replaceAll('ı', 'i')
+    .replaceAll('ş', 's')
+    .replaceAll('ğ', 'g')
+    .replaceAll('ü', 'u')
+    .replaceAll('ö', 'o')
+    .replaceAll('ç', 'c');
 
 /// Örnek sistemden proje oluşturup açar.
 void openSample(BuildContext context, SampleDef s) {
@@ -163,6 +178,14 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _tab = 0; // 0 projeler, 1 araçlar (dar ekran)
   String? _filter; // modül kimliği
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -198,6 +221,13 @@ class _HomePageState extends State<HomePage> {
                       isLabelVisible: store.dirtyCount > 0,
                       label: Text('${store.dirtyCount}'),
                       child: Icon(syncIcon, color: store.syncState == SyncState.error ? cs.error : null))),
+            if (store.trashedProjects.isNotEmpty)
+              IconButton(
+                  tooltip: t('Çöp kutusu', 'Trash'),
+                  onPressed: () => pushPage(context, trashRoute),
+                  icon: Badge(
+                      label: Text('${store.trashedProjects.length}'),
+                      child: const Icon(Icons.delete_outline))),
             IconButton(
                 tooltip: t('Ayarlar', 'Settings'),
                 onPressed: () =>
@@ -252,7 +282,14 @@ class _HomePageState extends State<HomePage> {
     final all = store.visibleProjects;
     final present = <String>{for (final p in all) moduleById(p.module).id};
     final filter = present.contains(_filter) ? _filter : null;
-    final projects = filter == null ? all : [for (final p in all) if (moduleById(p.module).id == filter) p];
+    final byModule = filter == null ? all : [for (final p in all) if (moduleById(p.module).id == filter) p];
+    final words = _fold(_query.trim()).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final projects = words.isEmpty
+        ? byModule
+        : [
+            for (final p in byModule)
+              if (words.every(_fold('${p.name} ${p.notes} ${moduleById(p.module).title(t)}').contains)) p
+          ];
 
     Widget chip({required String label, required bool selected, required VoidCallback onTap, IconData? icon}) =>
         Padding(
@@ -266,6 +303,29 @@ class _HomePageState extends State<HomePage> {
         );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (all.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: SearchBar(
+            controller: _search,
+            hintText: t('Kayıtlarda ara: ad, not, hesap türü', 'Search calculations: name, note, type'),
+            leading: const Icon(Icons.search),
+            elevation: const WidgetStatePropertyAll(0),
+            backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
+            constraints: const BoxConstraints(minHeight: 48, maxHeight: 48),
+            trailing: [
+              if (_query.isNotEmpty)
+                IconButton(
+                    tooltip: t('Aramayı temizle', 'Clear search'),
+                    onPressed: () => setState(() {
+                          _search.clear();
+                          _query = '';
+                        }),
+                    icon: const Icon(Icons.close)),
+            ],
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ),
       if (store.loggedIn)
         SizedBox(
           height: 56,
@@ -300,7 +360,13 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       Expanded(
-        child: projects.isEmpty
+        child: projects.isEmpty && words.isNotEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(t('“${_query.trim()}” ile eşleşen kayıt yok.', 'No calculation matches “${_query.trim()}”.'),
+                    textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 15)),
+              )
+            : projects.isEmpty
             ? _EmptyHome(canCreate: store.canCreate)
             : LayoutBuilder(builder: (context, c) {
                 final cols = (c.maxWidth / 380).floor().clamp(1, 4);
@@ -395,6 +461,18 @@ class _ToolsPanel extends StatelessWidget {
           title: t('Hakkında', 'About'),
           sub: compact ? null : t('Sürüm, kaynak kodu, lisans, destek ol', 'Version, source code, license, support'),
           onTap: () => pushPage(context, aboutRoute)),
+      row(
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(11)),
+            child: Icon(Icons.delete_outline, color: cs.onSurfaceVariant, size: 22),
+          ),
+          title: t('Çöp kutusu', 'Trash'),
+          sub: compact
+              ? null
+              : t('Silinen kayıtlar ${Store.trashDays} gün geri yüklenebilir', 'Deleted calculations can be restored for ${Store.trashDays} days'),
+          onTap: () => pushPage(context, trashRoute)),
       if (samples.isNotEmpty && store.canCreate) ...[
         head(t('Örnekler', 'Examples')),
         for (final s in samples)
@@ -491,10 +569,18 @@ class _ProjectCard extends StatelessWidget {
               ModuleBadge(m, size: 36),
               const SizedBox(width: 12),
               Expanded(
-                  child: Text(p.name,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.2)),
+                // not: başlığın hemen altında, silik, tek satır; ayrı satır açmaz
+                if (p.notes.trim().isNotEmpty)
+                  Text(p.notes.trim().replaceAll(RegExp(r'\s*\n\s*'), ' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                      style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, height: 1.25)),
+              ])),
               if (cloud != null)
                 Icon(cloud,
                     size: 18,
@@ -505,6 +591,9 @@ class _ProjectCard extends StatelessWidget {
                 onSelected: (v) => _menu(context, v),
                 itemBuilder: (_) => [
                   if (canEdit) PopupMenuItem(value: 'rename', child: Text(t('Yeniden adlandır', 'Rename'))),
+                  PopupMenuItem(
+                      value: 'note',
+                      child: Text(p.notes.trim().isEmpty ? t('Not ekle', 'Add a note') : t('Notu aç', 'Open note'))),
                   if (store.canCreate) PopupMenuItem(value: 'dup', child: Text(t('Çoğalt', 'Duplicate'))),
                   if (canEdit && store.workspaces.any((w) => w.canEdit))
                     PopupMenuItem(value: 'move', child: Text(t('Çalışma alanına taşı', 'Move to workspace'))),
@@ -547,6 +636,8 @@ class _ProjectCard extends StatelessWidget {
           p.name = name;
           store.touch(p);
         }
+      case 'note':
+        await showProjectNote(context, p);
       case 'dup':
         store.duplicate(p, t('(kopya)', '(copy)'));
       case 'move':
@@ -576,7 +667,7 @@ class _ProjectCard extends StatelessWidget {
           ..showSnackBar(SnackBar(
             persist: false,
             duration: const Duration(seconds: 6),
-            content: Text('“${p.name}” ${t('silindi', 'deleted')}'),
+            content: Text('“${p.name}” ${t('çöp kutusuna taşındı', 'moved to the trash')}'),
             action: SnackBarAction(label: t('Geri al', 'Undo'), onPressed: () => store.restore(p)),
           ));
     }

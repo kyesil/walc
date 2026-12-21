@@ -15,6 +15,16 @@
 .hp-result picture { height: auto; }
 /* one size of main button on the page, the close's apart */
 .hero--triptych .hero__cta .btn { height: 48px; font-size: var(--t-body); }
+/* the store links: one quiet line under the main button */
+.hero--triptych .hero__cta { flex-direction: column; align-items: flex-end; gap: var(--s-3); }
+.hero__stores { margin: 0; font: 400 var(--t-small)/1.5 var(--font-text); color: var(--muted); text-align: right; }
+.closing__stores { margin-top: calc(var(--s-3) * -1); }
+.hero__stores a { white-space: nowrap; }
+@media (max-width: 1279px) {
+  .hero--triptych .hero__cta { align-items: flex-start; }
+  .hero__stores { text-align: left; }
+}
+@media (max-width: 639px) { .hero--triptych .hero__cta { align-items: stretch; } }
 @media (max-width: 639px) {
   .hp-main { width: 68%; height: 66%; }
   .hp-phone { left: 54%; top: 3%; width: 44%; }

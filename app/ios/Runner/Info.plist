@@ -68,5 +68,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Konumunuz yalnızca "Konumumu ekle" düğmesine bastığınızda, hesabın notuna eklenmek için alınır. / Your location is read only when you tap "Add my location", to add it to the calculation's note.</string>
 </dict>
 </plist>

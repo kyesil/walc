@@ -108,11 +108,38 @@ class Store extends ChangeNotifier {
       debugPrint('load error: $e');
     }
     if (currentWs != 'local' && workspace(currentWs) == null) currentWs = 'local';
+    _purgeExpired();
     notifyListeners();
     if (loggedIn) unawaited(sync());
   }
 
   // ---- projeler ----
+
+  /// Silinen kayıt bu kadar gün çöp kutusunda kalır.
+  static const trashDays = 30;
+  static const _trashMs = trashDays * 24 * 60 * 60 * 1000;
+
+  /// Çöp kutusundaki kayıtlar (bu çalışma alanı, en son silinen başta). Silinen kaydın
+  /// [Project.updatedAt] değeri silinme anıdır.
+  List<Project> get trashedProjects {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return _projects
+        .where((p) => p.deleted && !p.purged && p.workspaceId == currentWs && now - p.updatedAt < _trashMs)
+        .toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
+  /// Çöp kutusunda kalan gün (en az 1).
+  int trashDaysLeft(Project p) {
+    final left = _trashMs - (DateTime.now().millisecondsSinceEpoch - p.updatedAt);
+    return (left / (24 * 60 * 60 * 1000)).ceil().clamp(1, trashDays);
+  }
+
+  /// Süresi dolan ve kalıcı silinen kayıtları cihazdan atar (gönderilmeyi bekleyenler kalır).
+  void _purgeExpired() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _projects.removeWhere((p) => p.deleted && !p.dirty && (p.purged || now - p.updatedAt >= _trashMs));
+  }
 
   List<Project> get visibleProjects {
     final list = _projects
@@ -159,6 +186,28 @@ class Store extends ChangeNotifier {
     return p;
   }
 
+  // ---- boş yeni kayıt ----
+  // "Yeni" ile açılan kaydın ilk hali. Kullanıcı hiçbir şey değiştirmeden çıkarsa
+  // kayıt silinir; ad, not veya hesap verisi değiştiyse kalır.
+  final Map<String, String> _fresh = {};
+
+  String _signature(Project p) => jsonEncode([p.name, p.dataJson()]);
+
+  /// [p] yeni ve henüz dokunulmamış: çıkışta değişmemişse [discardIfUntouched] siler.
+  void markFresh(Project p) => _fresh[p.id] = _signature(p);
+
+  bool isFresh(String id) => _fresh.containsKey(id);
+
+  /// Yeni açılmış kayıt hiç değişmediyse kalıcı olarak siler (geri al yok); silindiyse true.
+  bool discardIfUntouched(String id) {
+    final sig = _fresh.remove(id);
+    final p = byId(id);
+    if (sig == null || p == null || p.deleted) return false;
+    if (_signature(p) != sig) return false;
+    purge(p);
+    return true;
+  }
+
   /// Değişikliği işaretle, yerelde sakla, senkronu planla.
   void touch(Project p) {
     p.updatedAt = DateTime.now().millisecondsSinceEpoch;
@@ -172,21 +221,41 @@ class Store extends ChangeNotifier {
     }
   }
 
+  /// Çöp kutusuna taşır; [trashDays] gün içinde [restore] ile geri gelir.
   void remove(Project p) {
+    _fresh.remove(p.id);
+    p.deleted = true;
+    touch(p);
+  }
+
+  void restore(Project p) {
+    if (!_projects.contains(p)) _projects.add(p);
+    p
+      ..deleted = false
+      ..purged = false;
+    touch(p);
+  }
+
+  /// Kalıcı siler: cihazdaki kayıt hemen gider, bulut kaydı sunucuya silindi olarak gönderilir.
+  void purge(Project p) {
+    _fresh.remove(p.id);
     if (p.workspaceId == 'local') {
       _projects.remove(p);
       notifyListeners();
       _persistSoon();
     } else {
-      p.deleted = true;
+      p
+        ..deleted = true
+        ..purged = true;
       touch(p);
     }
   }
 
-  void restore(Project p) {
-    if (!_projects.contains(p)) _projects.add(p);
-    p.deleted = false;
-    touch(p);
+  /// Bu çalışma alanının çöp kutusunu boşaltır.
+  void emptyTrash() {
+    for (final p in trashedProjects) {
+      purge(p);
+    }
   }
 
   Project duplicate(Project p, String suffix) {
@@ -410,9 +479,9 @@ class Store extends ChangeNotifier {
         for (final p in pending) {
           if (p.updatedAt == sentAt[p.id]) p.dirty = false;
         }
-        _projects.removeWhere((p) => p.workspaceId == w.id && p.deleted && !p.dirty);
         _revs[w.id] = (j['rev'] as num).toInt();
       }
+      _purgeExpired();
       // artık üyesi olunmayan alanların kopyalarını temizle
       _projects.removeWhere(
           (p) => p.workspaceId != 'local' && workspace(p.workspaceId) == null && !p.dirty);
@@ -445,8 +514,16 @@ class Store extends ChangeNotifier {
       final editedSinceSend = local.dirty && local.updatedAt != sentAt[id];
       if (editedSinceSend && local.updatedAt > remoteAt) return;
     }
-    if (c['deleted'] == true) {
-      if (local != null) _projects.remove(local);
+    final data = Map<String, dynamic>.from(c['data'] as Map? ?? const {});
+    final deleted = c['deleted'] == true;
+    // Silinen kayıt çöp kutusuna gider. Eski sunucu silinen kaydın verisini boş
+    // gönderir: o zaman yerel kopyanın verisi korunur, yerel kopya yoksa gösterilecek bir şey yoktur.
+    if (deleted && data.isEmpty) {
+      if (local == null) return;
+      local
+        ..deleted = true
+        ..updatedAt = remoteAt
+        ..dirty = false;
       return;
     }
     final p = local ?? Project(id: id);
@@ -455,9 +532,9 @@ class Store extends ChangeNotifier {
       ..name = c['name'] as String? ?? ''
       ..updatedAt = remoteAt
       ..updatedBy = c['updatedBy'] as String? ?? ''
-      ..deleted = false
       ..dirty = false
-      ..applyData(Map<String, dynamic>.from(c['data'] as Map? ?? const {}));
+      ..applyData(data)
+      ..deleted = deleted;
     if (local == null) _projects.add(p);
   }
 }

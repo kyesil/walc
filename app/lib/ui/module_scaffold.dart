@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/model.dart';
 import 'common.dart';
+import 'project_widgets.dart';
 
 /// Ekran genişlik sınıfları (ORTAK UX: telefon < 700, tablet ≥ 700, geniş ≥ 1100).
 enum SizeClass { phone, tablet, wide }
@@ -18,6 +20,7 @@ class ModuleScaffold extends StatelessWidget {
   const ModuleScaffold({
     super.key,
     required this.title,
+    this.project,
     required this.inputs,
     this.results = const [],
     this.actions = const [],
@@ -29,6 +32,10 @@ class ModuleScaffold extends StatelessWidget {
   });
 
   final String title;
+
+  /// Verilirse başlık bu kaydın adıdır ve yerinde düzenlenir ([title] ad boşken görünür);
+  /// üst çubuğa not düğmesi eklenir.
+  final Project? project;
   final List<Widget> inputs;
   final List<Widget> results;
   final List<Widget> actions;
@@ -45,8 +52,11 @@ class ModuleScaffold extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [...actions, const SizedBox(width: 4)],
+        titleSpacing: project == null ? null : 0,
+        title: project == null
+            ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : ProjectTitle(project!, fallback: title),
+        actions: [if (project != null) ProjectNoteButton(project!), ...actions, const SizedBox(width: 4)],
         bottom: accent == null
             ? null
             : PreferredSize(

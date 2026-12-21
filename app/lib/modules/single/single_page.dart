@@ -7,6 +7,7 @@ import '../../data/db/db.dart';
 import '../../data/db/fitting_library.dart';
 import '../../data/store.dart';
 import '../../ui/common.dart';
+import '../../ui/project_widgets.dart';
 import '../../ui/db_pickers.dart';
 import '../../ui/export.dart';
 import '../../ui/image_copy.dart';
@@ -270,8 +271,10 @@ class _SinglePageState extends State<SinglePage> {
       };
       return Scaffold(
         appBar: AppBar(
-          title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          titleSpacing: 0,
+          title: ProjectTitle(p, fallback: t('Tek boru', 'Single pipe')),
           actions: [
+            ProjectNoteButton(p),
             IconButton(
               tooltip: t('Sonuçları kopyala', 'Copy results'),
               icon: const Icon(Icons.content_copy_outlined),
