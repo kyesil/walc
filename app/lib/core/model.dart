@@ -101,7 +101,12 @@ class El {
   String variant; // fit: tip
   String pn; // fit: basınç sınıfı
   double open; // fit (vana): açıklık %, 100 = tam açık
-  double draw; // tee: hesaplanmayan çıkıştan çekilen debi (m³/s, tasarım debisinde)
+  /// tee: diğer çıkışa bağlı kolun ucundaki debi (m³/s, tasarım debisinde). Kolda eleman
+  /// yoksa doğrudan te ağzından çekilen debidir. Kol içindeki te'lerin debileri ayrıca eklenir.
+  double draw;
+
+  /// tee: ana hattın devam etmediği çıkışa bağlı elemanlar (kol).
+  List<El> side;
   String name; // custom
   double k; // custom K
   double dh; // custom sabit kayıp (m)
@@ -125,8 +130,10 @@ class El {
       this.name = '',
       this.k = 0,
       this.dh = 0,
+      List<El>? side,
       this.rec})
-      : id = id ?? newId();
+      : id = id ?? newId(),
+        side = side ?? [];
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -141,6 +148,7 @@ class El {
         if (pn.isNotEmpty) 'pn': pn,
         if (type == 'fit' && open < 100) 'open': open,
         if (type == 'tee' && draw > 0) 'draw': draw,
+        if (type == 'tee' && side.isNotEmpty) 'side': [for (final e in side) e.toJson()],
         if (type == 'custom') 'name': name,
         if (type == 'custom') 'k': k,
         if (type == 'custom') 'dh': dh,
@@ -161,6 +169,10 @@ class El {
         variant: j['variant'] as String? ?? '',
         pn: j['pn'] as String? ?? '',
         draw: math.max(0.0, (j['draw'] as num?)?.toDouble() ?? 0),
+        side: [
+          for (final e in (j['side'] as List? ?? const []))
+            El.fromJson(Map<String, dynamic>.from(e as Map))
+        ],
         open: ((j['open'] as num?)?.toDouble() ?? 100).clamp(5, 100).toDouble(),
         name: j['name'] as String? ?? '',
         k: (j['k'] as num?)?.toDouble() ?? 0,
@@ -168,7 +180,29 @@ class El {
         rec: cleanSnapshot(j['rec']),
       );
 
-  El copy() => El.fromJson(toJson())..id = newId();
+  /// Yeni kimlikli kopya (te'nin kolu da yeni kimliklerle kopyalanır).
+  El copy() {
+    final c = El.fromJson(toJson());
+    for (final e in walkEls([c])) {
+      e.id = newId();
+    }
+    return c;
+  }
+
+  /// Te'nin diğer çıkışına giden toplam debi: kol ucu + kol içindeki te'lerin kolları.
+  double get sideFlow => draw + nestedSideFlow;
+
+  /// Kol içindeki te'lerin kollarına giden debi.
+  double get nestedSideFlow =>
+      side.fold(0.0, (a, e) => a + (e.type == 'tee' ? e.sideFlow : 0));
+}
+
+/// [els] ve te kollarındaki bütün elemanlar; kol elemanları te'den hemen sonra gelir.
+Iterable<El> walkEls(List<El> els) sync* {
+  for (final e in els) {
+    yield e;
+    if (e.type == 'tee') yield* walkEls(e.side);
+  }
 }
 
 const flowUnits = ['m³/h', 'L/s', 'L/min'];
@@ -241,6 +275,32 @@ class Project {
         els = els ?? [],
         ext = ext ?? <String, dynamic>{},
         updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  /// Ana hat ve kollardaki bütün elemanlar.
+  Iterable<El> get allEls => walkEls(els);
+
+  El? elById(String? id) {
+    for (final e in allEls) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  /// Elemanın bulunduğu liste (ana hat ya da bir te kolu) ve oradaki sırası.
+  (List<El>, int)? locate(String? id) {
+    (List<El>, int)? find(List<El> list) {
+      for (final (i, e) in list.indexed) {
+        if (e.id == id) return (list, i);
+        if (e.type == 'tee') {
+          final hit = find(e.side);
+          if (hit != null) return hit;
+        }
+      }
+      return null;
+    }
+
+    return id == null ? null : find(els);
+  }
 
   double get rho => switch (fluid) {
         'water' => waterDensity(tempC),

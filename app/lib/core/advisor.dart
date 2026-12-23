@@ -143,7 +143,8 @@ class Advice {
   });
 
   /// Saved head, m.
-  double get gain => hLossBefore - hLossAfter;
+  /// Measured on Hm: a change may move the critical line to another branch.
+  double get gain => hmBefore - hmAfter;
 
   /// Saved head as a share of the total loss, %.
   double get gainPct => hLossBefore > 0 ? gain / hLossBefore * 100 : 0;
@@ -184,15 +185,17 @@ const _materialCandidates = [
 Project cloneProject(Project p) => Project()..applyData(p.dataJson());
 
 class _Run {
-  final int src; // -1 = start spec, else element index that sets the spec
+  final String? src; // null = start spec, else id of the element that sets the spec
   final PipeSpec spec;
   final List<int> rows = [];
   _Run(this.src, this.spec);
 
   double len(CalcResult r) =>
       rows.fold(0.0, (a, i) => a + (r.rows[i].el.type == 'pipe' ? r.rows[i].len : 0));
-  double pipeLoss(CalcResult r) =>
-      rows.fold(0.0, (a, i) => a + (r.rows[i].el.type == 'pipe' ? r.rows[i].hf : 0));
+
+  /// Highest unit loss of its pipes, m/100 m (the flow may differ after a tee).
+  double unitMax(CalcResult r) =>
+      rows.fold(0.0, (a, i) => math.max(a, unitLossPer100(r.rows[i])));
   double allLoss(CalcResult r) => rows.fold(0.0, (a, i) => a + r.rows[i].hf);
   double vMax(CalcResult r) => rows.fold(
       0.0,
@@ -204,25 +207,39 @@ class _Run {
 
 bool _setsSpec(El e) =>
     (e.type == 'reducer' && e.spec != null) ||
-    (e.type == 'tee' && e.kind == 'branch' && e.spec != null);
+    (e.type == 'tee' && e.spec != null && (e.kind == 'branch' || e.side.isNotEmpty));
 
+/// Pipe runs of one size. A tee branch without its own size belongs to the run it leaves.
 List<_Run> _runs(Project p, CalcResult r) {
-  final runs = <_Run>[_Run(-1, p.startSpec)];
-  for (final (i, row) in r.rows.indexed) {
-    runs.last.rows.add(i);
-    if (_setsSpec(row.el)) runs.add(_Run(i, row.el.spec!));
+  final runs = <_Run>[_Run(null, p.startSpec)];
+  final sideRun = <int, _Run>{}; // tee row -> run of its other outlet
+  for (final l in r.lines) {
+    var cur = l.isMain ? runs.first : sideRun[l.teeAt]!;
+    for (final (k, row) in l.rows.indexed) {
+      final e = row.el, i = l.first + k;
+      cur.rows.add(i);
+      _Run next() {
+        final n = _Run(e.id, e.spec!);
+        runs.add(n);
+        return n;
+      }
+
+      if (e.type == 'tee') {
+        final before = cur;
+        final own = e.spec == null ? before : next();
+        cur = e.kind == 'branch' ? own : before;
+        sideRun[i] = e.kind == 'branch' ? before : own;
+      } else if (_setsSpec(e)) {
+        cur = next();
+      }
+    }
   }
   return [for (final run in runs) if (run.rows.any((i) => r.rows[i].el.type == 'pipe')) run];
 }
 
-PipeSpec _srcSpec(Project p, int src) => src < 0 ? p.startSpec : p.els[src].spec!;
-
 PipeSpec? _srcSpecById(Project p, String? id) {
   if (id == null) return p.startSpec;
-  for (final e in p.els) {
-    if (e.id == id && e.spec != null) return e.spec;
-  }
-  return null;
+  return p.elById(id)?.spec;
 }
 
 String? _upsized(PipeSpec s, int steps) {
@@ -257,7 +274,7 @@ List<Trigger> adviceTriggers(Project p, CalcResult r,
     final len = run.len(r);
     final ids = [for (final i in run.rows) r.rows[i].el.id];
     if (len > 0) {
-      final unit = run.pipeLoss(r) / len * 100;
+      final unit = run.unitMax(r);
       if (unit > limits.unitWarn) {
         out.add(Trigger(TriggerKind.unitLoss, unit, limits.unitWarn,
             strong: unit > limits.unitStrong, elIds: ids, size: run.spec.short));
@@ -269,7 +286,7 @@ List<Trigger> adviceTriggers(Project p, CalcResult r,
           strong: v > band.max * 1.25, elIds: ids, size: run.spec.short));
     }
   }
-  for (final row in r.rows) {
+  for (final (_, row) in r.path) {
     if (row.el.type == 'pipe') continue;
     final share = row.hf / r.hLoss;
     if (share > limits.fittingShare) {
@@ -330,13 +347,11 @@ List<Advice> advise(Project p, CalcResult r, {AdvisorLimits limits = const Advis
     if (a.gain >= minGain && !out.any((o) => o.key == a.key)) out.add(a);
   }
 
-  String? srcId(int src) => src < 0 ? null : p.els[src].id;
-
   // 1) upsizing of offending runs, one and two catalogue sizes
   final runTrig = pick([TriggerKind.unitLoss, TriggerKind.velocity, TriggerKind.hmShare]);
   for (final run in flagged) {
     final spec = run.spec;
-    final id = srcId(run.src);
+    final id = run.src;
     for (final steps in [1, 2]) {
       final to = _upsized(spec, steps);
       if (to == null) continue;
@@ -368,10 +383,10 @@ List<Advice> advise(Project p, CalcResult r, {AdvisorLimits limits = const Advis
   // 2) whole line one size up (only meaningful with several runs)
   if (runs.length > 1) {
     final ups = <(String?, String)>[];
-    final srcs = <int>{-1, for (final (i, e) in p.els.indexed) if (_setsSpec(e)) i};
+    final srcs = <String?>{null, for (final e in p.allEls) if (_setsSpec(e)) e.id};
     for (final s in srcs) {
-      final to = _upsized(_srcSpec(p, s), 1);
-      if (to != null) ups.add((srcId(s), to));
+      final to = _upsized(_srcSpecById(p, s)!, 1);
+      if (to != null) ups.add((s, to));
     }
     if (ups.isNotEmpty) {
       void change(Project c) {
@@ -384,7 +399,7 @@ List<Advice> advise(Project p, CalcResult r, {AdvisorLimits limits = const Advis
       add(Advice(
         kind: AdviceKind.upsizeLine,
         trigger: runTrig,
-        elIds: [for (final e in p.els) e.id],
+        elIds: [for (final e in p.allEls) e.id],
         from: '',
         to: '+1',
         steps: 1,
@@ -402,9 +417,9 @@ List<Advice> advise(Project p, CalcResult r, {AdvisorLimits limits = const Advis
 
   // 3) smoother or larger-bore material, same nominal size (compare real IDs)
   for (final run in flagged) {
-    final spec = _srcSpec(p, run.src);
+    final spec = _srcSpecById(p, run.src)!;
     if (spec.isCustom) continue;
-    final id = srcId(run.src);
+    final id = run.src;
     final cur = seriesById(spec.series);
     final curId = spec.idMm;
     final opts = <(String, String, CalcResult)>[];
@@ -457,7 +472,7 @@ List<Advice> advise(Project p, CalcResult r, {AdvisorLimits limits = const Advis
   // 4) valve and check-valve types, grouped by catalogue id
   final fitTrig = pick([TriggerKind.fitting, TriggerKind.minorShare, TriggerKind.hmShare]);
   final byFit = <String, List<String>>{};
-  for (final e in p.els) {
+  for (final e in p.allEls) {
     if (e.type == 'fit') (byFit[e.fit] ??= []).add(e.id);
   }
   for (final MapEntry(key: fit, value: ids) in byFit.entries) {
@@ -467,7 +482,7 @@ List<Advice> advise(Project p, CalcResult r, {AdvisorLimits limits = const Advis
     final opts = <(String, CalcResult, void Function(Project))>[];
     for (final to in alts) {
       void change(Project c) {
-        for (final e in c.els) {
+        for (final e in c.allEls) {
           if (ids.contains(e.id)) {
             e.fit = to;
             e.variant = '';
@@ -500,12 +515,12 @@ List<Advice> advise(Project p, CalcResult r, {AdvisorLimits limits = const Advis
 
   // 5) elbow kind: standard / short radius / mitre -> long radius
   final byKind = <String, List<String>>{};
-  for (final e in p.els) {
+  for (final e in p.allEls) {
     if (e.type == 'elbow' && e.kind != 'lr') (byKind[e.kind] ??= []).add(e.id);
   }
   for (final MapEntry(key: kind, value: ids) in byKind.entries) {
     void change(Project c) {
-      for (final e in c.els) {
+      for (final e in c.allEls) {
         if (ids.contains(e.id)) e.kind = 'lr';
       }
     }
@@ -542,11 +557,13 @@ List<Advice> advise(Project p, CalcResult r, {AdvisorLimits limits = const Advis
   }
   if (split.isNotEmpty) {
     void change(Project c) {
-      for (var i = c.els.length - 1; i >= 0; i--) {
-        final e = c.els[i];
-        if (!split.contains(e.id)) continue;
+      for (final id in split) {
+        final at = c.locate(id);
+        if (at == null) continue;
+        final (list, i) = at;
+        final e = list[i];
         e.angle = 45;
-        c.els.insert(i + 1, El('elbow', angle: 45, kind: e.kind, to: e.to));
+        list.insert(i + 1, El('elbow', angle: 45, kind: e.kind, to: e.to));
       }
     }
 

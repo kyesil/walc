@@ -192,6 +192,16 @@ String elbowKindLabel(T t, String kind) => switch (kind) {
     };
 
 /// [u] verilirse uzunluklar ayardaki birimde yazılır.
+/// Kol adı: 0 = ana hat.
+String lineLabel(T t, int line) =>
+    line == 0 ? t('Ana hat', 'Main line') : t('Kol $line', 'Branch $line');
+
+/// Satırın görünen numarası: ana hatta `3`, 2 numaralı kolda `K2.3` (EN `B2.3`).
+String rowNo(T t, CalcResult r, int i) {
+  final l = r.lineOfRow(i);
+  return l.isMain ? '${i + 1}' : '${t('K', 'B')}${l.index}.${i - l.first + 1}';
+}
+
 String elTitle(T t, El e, [FrictionUnits u = const FrictionUnits(null)]) => switch (e.type) {
       'pipe' => '${t('Boru', 'Pipe')} · ${u.trimU(t, 'length', e.len)}',
       'elbow' => '${e.angle}° ${t('dirsek', 'elbow')}',
@@ -215,7 +225,9 @@ String elSubtitle(T t, ElRow r, [FrictionUnits u = const FrictionUnits(null)]) {
       'reducer' => '${r.spec.short} → ${r.specOut.short}',
       'tee' => [
           e.spec != null && e.kind == 'branch' ? '${r.spec.short} → ${r.specOut.short}' : r.spec.short,
-          if (r.qDraw > 0) t('çekilen ${u.trimFlow(t, r.qDraw)}', 'draw-off ${u.trimFlow(t, r.qDraw)}'),
+          if (r.qDraw > 0) e.side.isEmpty
+                ? t('çekilen ${u.trimFlow(t, r.qDraw)}', 'draw-off ${u.trimFlow(t, r.qDraw)}')
+                : t('kola ${u.trimFlow(t, r.qDraw)}', 'to branch ${u.trimFlow(t, r.qDraw)}'),
         ].join(' · '),
       'custom' => [
           if (r.k > 0) 'K=${t.trim(r.k)}',
@@ -252,10 +264,28 @@ List<String> warnings(T t, Project p, CalcResult r,
     w.add(t('Akış laminer/geçiş bölgesinde (Re < 4000).',
         'Flow is laminar/transitional (Re < 4000).'));
   }
-  final dry = r.rows.indexWhere((x) => x.el.type == 'tee' && x.el.draw > 0 && x.qOut <= 0);
-  if (dry >= 0 && dry < r.rows.length - 1) {
-    w.add(t('Te çıkışlarından çekilen debi hattaki debiye eşit: sonraki elemanlarda akış yok.',
-        'The tees draw off the whole flow: the following elements carry no flow.'));
+  // debisi olmayan uçlar
+  final asked = p.els.fold(0.0, (a, e) => a + (e.type == 'tee' ? e.sideFlow : 0));
+  if (asked > r.q * (1 + 1e-9)) {
+    w.add(t('Kollara verilen debi (${u.trimFlow(t, asked)}) hattaki debiden büyük: bazı uçlara akış ulaşmıyor.',
+        'The branch flows (${u.trimFlow(t, asked)}) exceed the line flow: some ends get no flow.'));
+  } else {
+    final main = r.lines.first;
+    final lastTee = main.rows.lastIndexWhere((x) => x.qDraw > 0);
+    if (lastTee >= 0 && main.qOut <= r.q * 1e-9 && lastTee < main.rows.length - 1) {
+      w.add(t('Te çıkışlarından çekilen debi hattaki debiye eşit: sonraki elemanlarda akış yok.',
+          'The tees draw off the whole flow: the following elements carry no flow.'));
+    }
+  }
+  if (r.q > 0) {
+    final dry = [
+      for (final l in r.lines)
+        if (!l.isMain && l.tee!.draw <= 0) lineLabel(t, l.index)
+    ];
+    if (dry.isNotEmpty) {
+      w.add(t('${dry.join(', ')}: uç debisi girilmedi, kolun ucunda akış yok.',
+          '${dry.join(', ')}: no end flow entered, so the branch end carries no flow.'));
+    }
   }
   if (r.hTotal < 0) {
     w.add(t('Hm negatif: hat pompasız, kendi basıncı/kotu ile akar.',

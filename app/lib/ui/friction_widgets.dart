@@ -871,7 +871,7 @@ List<String> velocitySummaryLines(T t, Project p, CalcResult r, {AppSettings? se
     '${lineRoleLabel(t, role)} · ${t('önerilen', 'recommended')} ${u.n(t, 'velocity', band.min, 1)}–${u.nu(t, 'velocity', band.max, 1)}',
   ];
   if (st == null) return lines;
-  String where(int i) => '#${i + 1} ${r.rows[i].spec.short}';
+  String where(int i) => '#${rowNo(t, r, i)} ${r.rows[i].spec.short}';
   lines
     ..add('${t('En düşük', 'Lowest')} ${u.nu(t, 'velocity', st.vMin)} (${where(st.iMin)}) · '
         '${t('en yüksek', 'highest')} ${u.nu(t, 'velocity', st.vMax)} (${where(st.iMax)})')

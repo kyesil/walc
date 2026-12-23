@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -343,7 +345,7 @@ class _ElementFormState extends State<_ElementForm> {
 
   void _done([String action = 'save']) {
     final t = T.of(context);
-    if (action == 'save') {
+    if (action == 'save' || action == 'side') {
       if (e.type == 'pipe') {
         final n = parseNum(_len.text);
         if (n == null || n <= 0) {
@@ -359,11 +361,11 @@ class _ElementFormState extends State<_ElementForm> {
           return;
         }
         final q = n == 0 ? 0.0 : flowToM3s(_fu.flowBack(n), widget.flowUnit);
-        final qIn = widget.qIn;
+        final qIn = widget.qIn == null ? null : math.max(0.0, widget.qIn! - e.nestedSideFlow);
         if (qIn != null && q > qIn * (1 + 1e-9)) {
           setState(() => _error = t(
-              'Çekilen debi, te\'ye gelen debiden (${_fu.trimFlow(t, qIn)}) büyük olamaz',
-              'The draw-off cannot exceed the flow reaching the tee (${_fu.trimFlow(t, qIn)})'));
+              'Bu debi, te\'ye gelen debiden (${_fu.trimFlow(t, qIn)}) büyük olamaz',
+              'This flow cannot exceed the flow reaching the tee (${_fu.trimFlow(t, qIn)})'));
           return;
         }
         e.draw = q;
@@ -434,13 +436,13 @@ class _ElementFormState extends State<_ElementForm> {
           _Header(t('Te', 'Tee'), widget.spec.label(t.isTr), glyph),
           SegmentedButton<String>(
             segments: [
-              ButtonSegment(value: 'branch', label: Text(t('Branşa dönüş', 'Into branch'))),
-              ButtonSegment(value: 'run', label: Text(t('Düz geçiş', 'Straight run'))),
+              ButtonSegment(value: 'branch', label: Text(t('Hat branşa döner', 'Line turns into branch'))),
+              ButtonSegment(value: 'run', label: Text(t('Hat düz gider', 'Line goes straight'))),
             ],
             selected: {e.kind},
             onSelectionChanged: (s) => setState(() => e.kind = s.first),
           ),
-          if (e.kind == 'branch' && series != null) ...[
+          if (series != null) ...[
             SectionTitle(t('Branş çapı', 'Branch size')),
             _Chips<String>(
                 [
@@ -453,28 +455,41 @@ class _ElementFormState extends State<_ElementForm> {
                 (v) => setState(() =>
                     e.spec = v == '=' ? null : PipeSpec(widget.spec.series, v))),
           ],
-          SectionTitle(e.kind == 'branch'
-              ? t('Düz çıkıştan çekilen debi', 'Flow drawn at the straight outlet')
-              : t('Branştan çekilen debi', 'Flow drawn at the branch')),
-          NumField(_draw, t('Çekilen debi (boş = kapalı çıkış)', 'Draw-off flow (empty = closed outlet)'),
+          SectionTitle(e.side.isNotEmpty
+              ? t('Kol ucundaki debi', 'Flow at the branch end')
+              : e.kind == 'branch'
+                  ? t('Düz çıkıştan giden debi', 'Flow through the straight outlet')
+                  : t('Branştan giden debi', 'Flow through the branch')),
+          NumField(_draw, t('Debi (boş = akış yok)', 'Flow (empty = no flow)'),
               suffix: _fu.flowSym),
           const SizedBox(height: 6),
           Text(
               [
-                t('Bu çıkıştan çıkan debi hattan düşülür; sonraki elemanlar kalan debiyle hesaplanır.',
-                    'This flow leaves the line here; the following elements carry the remainder.'),
+                t('Bu debi hattın toplamından ayrılır; hattın devamı kalan debiyle hesaplanır.',
+                    'This flow leaves the line total; the rest of the line carries the remainder.'),
+                if (e.nestedSideFlow > 0)
+                  t('Kolun içindeki te\'lerden ayrıca ${_fu.trimFlow(t, e.nestedSideFlow)} gider.',
+                      'The tees inside the branch take another ${_fu.trimFlow(t, e.nestedSideFlow)}.'),
                 if (widget.qIn != null)
                   t('Te\'ye gelen debi: ${_fu.trimFlow(t, widget.qIn!)}.',
                       'Flow reaching the tee: ${_fu.trimFlow(t, widget.qIn!)}.'),
               ].join(' '),
               style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+          if (!isNew) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+                key: const ValueKey('tee-side'),
+                onPressed: () => _done('side'),
+                icon: const Icon(Icons.call_split),
+                label: Text(e.side.isEmpty
+                    ? t('Bu çıkıştan devam et', 'Continue from this outlet')
+                    : t('Kolun sonuna ekle', 'Add to the end of the branch'))),
+          ],
           SectionTitle(e.kind == 'branch'
               ? (isNew
                   ? t('Branş yönü — dokun ve ekle', 'Branch direction — tap to add')
                   : t('Branş yönü', 'Branch direction'))
-              : (e.draw > 0 || _draw.text.trim().isNotEmpty
-                  ? t('Branş yönü', 'Branch direction')
-                  : t('Kör branş yönü', 'Capped branch direction'))),
+              : t('Branş yönü', 'Branch direction')),
           DirPad(
               options: turnOptions(widget.dir),
               selected: isNew ? null : e.to,

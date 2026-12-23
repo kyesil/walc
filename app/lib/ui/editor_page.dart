@@ -30,6 +30,7 @@ class EditorPage extends StatefulWidget {
 
 class _EditorPageState extends State<EditorPage> {
   String? _sel; // seçili eleman = ekleme imleci
+  bool _side = false; // imleç, seçili te'nin ikinci çıkışında (kol)
   final _undo = <String>[];
   final _advice = AdviceCache();
   String? _focus; // vurgulanan öneri
@@ -70,22 +71,32 @@ class _EditorPageState extends State<EditorPage> {
   void _undoLast(Project p) {
     if (_undo.isEmpty) return;
     p.applyData(Map<String, dynamic>.from(jsonDecode(_undo.removeLast()) as Map));
-    if (!p.els.any((e) => e.id == _sel)) _sel = null;
+    if (p.elById(_sel) == null) _sel = null;
+    _side = false;
     _changed(p);
   }
 
-  int _insertIndex(Project p) {
-    final i = p.els.indexWhere((e) => e.id == _sel);
-    return i < 0 ? p.els.length : i + 1;
+  /// Ekleme imleci: liste (ana hat ya da kol), sıra, oradaki boru ve yön.
+  (List<El>, int, PipeSpec, Vec3) _cursor(Project p) {
+    final rows = {for (final r in calculate(p).rows) r.el.id: r};
+    var (list, idx) = p.locate(_sel) ?? (p.els, p.els.length - 1);
+    if (_side && idx >= 0 && list[idx].type == 'tee') {
+      final tee = list[idx];
+      if (tee.side.isEmpty) {
+        final out = rows[tee.id]!.side!;
+        return (tee.side, 0, out.specOut, out.dirOut);
+      }
+      (list, idx) = (tee.side, tee.side.length - 1);
+    }
+    if (idx < 0) return (list, 0, p.startSpec, dirVec(p.startDir));
+    final prev = rows[list[idx].id]!;
+    return (list, idx + 1, prev.specOut, prev.dirOut);
   }
 
   Future<void> _add(Project p, String type) async {
     final store = StoreScope.read(context);
     final t = T.of(context);
-    final idx = _insertIndex(p);
-    final rows = calculate(p).rows;
-    final spec = idx == 0 ? p.startSpec : rows[idx - 1].specOut;
-    final dir = idx == 0 ? dirVec(p.startDir) : rows[idx - 1].dirOut;
+    final (list, idx, spec, dir) = _cursor(p);
 
     El? el;
     var quick = false;
@@ -124,11 +135,26 @@ class _EditorPageState extends State<EditorPage> {
       el = res.el;
     }
     _snapshot(p);
-    p.els.insert(idx, el);
+    list.insert(idx, el);
     _sel = el.id;
+    _side = false;
     if (el.type == 'reducer' && el.spec != null) store.rememberSpec(el.spec!);
     _changed(p);
-    if (quick && mounted) {
+    final line = calculate(p).lines.where((l) => l.rows.any((x) => x.el.id == el!.id)).firstOrNull;
+    final tee = line?.tee;
+    if (tee != null && line!.rows.length == 1 && line.qIn <= 0 && mounted) {
+      // yeni kol: debisi girilmeden kaybı sıfır çıkar
+      final name = lineLabel(t, line.index);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          duration: const Duration(seconds: 6),
+          persist: false,
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 100),
+          content: Text(t('$name başladı. Ucundaki debiyi girin.', '$name started. Enter its end flow.')),
+          action: SnackBarAction(label: t('Debi gir', 'Enter flow'), onPressed: () => _edit(p, tee)),
+        ));
+    } else if (quick && mounted) {
       final added = el;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -145,27 +171,90 @@ class _EditorPageState extends State<EditorPage> {
   }
 
   Future<void> _edit(Project p, El el) async {
-    final idx = p.els.indexOf(el);
-    if (idx < 0) return;
-    setState(() => _sel = el.id);
+    final at = p.locate(el.id);
+    if (at == null) return;
+    final (list, idx) = at;
+    setState(() {
+      _sel = el.id;
+      _side = false;
+    });
     if (!StoreScope.read(context).canEdit(p)) return;
-    final row = calculate(p).rows[idx];
-    final draft = El.fromJson(el.toJson());
+    final row = calculate(p).rows.firstWhere((x) => x.el.id == el.id);
+    final draft = El.fromJson(list[idx].toJson());
     final res = await showElementSheet(context,
         el: draft, isNew: false, spec: row.spec, dir: row.dirIn, flowUnit: p.flowUnit, qIn: row.qIn);
-    if (res == null) return;
+    if (res == null || !mounted) return;
+    if (res.action == 'delete' && res.el.side.isNotEmpty && !await _confirmBranchDelete(res.el)) return;
     _snapshot(p);
     switch (res.action) {
       case 'delete':
-        p.els.removeAt(idx);
-        _sel = idx > 0 ? p.els[idx - 1].id : null;
+        list.removeAt(idx);
+        _sel = idx > 0 ? list[idx - 1].id : null;
       case 'duplicate':
         final c = res.el.copy();
-        p.els[idx] = res.el;
-        p.els.insert(idx + 1, c);
+        list[idx] = res.el;
+        list.insert(idx + 1, c);
         _sel = c.id;
+      case 'side':
+        list[idx] = res.el;
+        _side = true;
       default:
-        p.els[idx] = res.el;
+        list[idx] = res.el;
+    }
+    _changed(p);
+  }
+
+  Future<bool> _confirmBranchDelete(El tee) async {
+    final t = T.of(context);
+    final n = walkEls(tee.side).length;
+    return await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(t('Te ve kolu silinsin mi?', 'Delete the tee and its branch?')),
+            content: Text(t('Te\'nin diğer çıkışına bağlı $n eleman da silinir. Geri al ile geri getirebilirsiniz.',
+                'The $n elements on its other outlet are deleted too. Undo brings them back.')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('Vazgeç', 'Cancel'))),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t('Sil', 'Delete'))),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  /// Çizimde dokunma: seçer; seçili elemana ikinci dokunuş düzenleme penceresini açar.
+  void _tapDrawing(Project p, IsoHit? hit, bool canEdit) {
+    final same = hit != null && hit.id == _sel && hit.side == _side;
+    final el = p.elById(hit?.id);
+    if (same && el != null && canEdit) {
+      _edit(p, el);
+      return;
+    }
+    setState(() {
+      _sel = same ? null : hit?.id;
+      _side = !same && (hit?.side ?? false);
+    });
+  }
+
+  /// Listede sürükleme: [a] satırını [b] konumuna, bırakıldığı yerdeki kola taşır.
+  void _reorder(Project p, List<_Item> items, int a, int b) {
+    final el = items[a].row?.el;
+    if (el == null) return;
+    final rest = [...items]..removeAt(a);
+    final prev = b > 0 && b <= rest.length ? rest[b - 1] : null;
+    // önündeki satırdan sonra; başlığın hemen altıysa o kolun başına
+    final anchor = prev?.row?.el;
+    final tee = anchor == null ? prev?.line.tee : null;
+    final target = anchor?.id ?? tee?.id;
+    if (target != null && walkEls([el]).any((e) => e.id == target)) return; // kendi kolunun içine
+    _snapshot(p);
+    final (from, i) = p.locate(el.id)!;
+    final moved = from.removeAt(i);
+    if (anchor != null) {
+      final (to, j) = p.locate(anchor.id)!;
+      to.insert(j + 1, moved);
+    } else {
+      (tee == null ? p.els : p.elById(tee.id)!.side).insert(0, moved);
     }
     _changed(p);
   }
@@ -247,10 +336,11 @@ class _EditorPageState extends State<EditorPage> {
                   result: r,
                   flowUnit: p.flowUnit,
                   selectedId: _sel,
+                  selectedSide: _side,
                   view: view,
                   overlay: overlay,
                   highlight: _hl,
-                  onSelect: (id) => setState(() => _sel = id == _sel ? null : id),
+                  onSelect: (hit) => _tapDrawing(p, hit, canEdit),
                 ),
               ),
             ),
@@ -280,19 +370,23 @@ class _EditorPageState extends State<EditorPage> {
               ? AdviceButton(count: advice.length, strong: strong, onTap: openAdvice)
               : null,
         );
+    final items = _Item.of(r);
     final list = _ElList(
-      rows: r.rows,
+      items: items,
+      r: r,
+      ends: r.branched
+          ? endPressures(r, p1Bar: p.p1Bar, pumpHead: pumpHeadFor(lineRoleOf(p), r))
+          : const [],
       flowUnit: p.flowUnit,
       selected: _sel,
       band: band,
       canEdit: canEdit,
       onTap: (e) => _edit(p, e),
-      onReorder: (a, b) {
-        _snapshot(p);
-        final e = p.els.removeAt(a);
-        p.els.insert(b, e);
-        _changed(p);
-      },
+      onAppend: (l) => setState(() {
+        _sel = l.rows.lastOrNull?.el.id;
+        _side = false;
+      }),
+      onReorder: (a, b) => _reorder(p, items, a, b),
     );
     final addBar = canEdit
         ? _AddBar(
@@ -300,7 +394,9 @@ class _EditorPageState extends State<EditorPage> {
             onAdd: (type) => _add(p, type),
             hint: _sel == null
                 ? null
-                : t('Seçili elemandan sonra eklenir', 'Inserts after selected element'),
+                : _side
+                    ? t('Te\'nin diğer çıkışına (kola) eklenir', 'Adds to the other outlet of the tee (branch)')
+                    : t('Seçili elemandan sonra eklenir', 'Inserts after selected element'),
           )
         : Container(
             padding: const EdgeInsets.all(12),
@@ -540,8 +636,28 @@ class _ResultBar extends StatelessWidget {
   }
 }
 
+/// Eleman listesinin bir satırı: eleman ya da ([row] null) kol başlığı.
+class _Item {
+  final LineRun line;
+  final int index; // CalcResult.rows sırası
+  final ElRow? row;
+  const _Item(this.line, this.index, this.row);
+
+  static List<_Item> of(CalcResult r) => [
+        for (final l in r.lines) ...[
+          if (r.branched) _Item(l, -1, null),
+          for (final (i, x) in l.rows.indexed) _Item(l, l.first + i, x),
+        ]
+      ];
+}
+
 class _ElList extends StatelessWidget {
-  final List<ElRow> rows;
+  final List<_Item> items;
+  final CalcResult r;
+
+  /// Kol uçlarındaki basınç (bar, gösterge); kol yoksa boş.
+  final List<double> ends;
+  final ValueChanged<LineRun> onAppend;
   final String? selected;
   final VelocityBand band;
   final bool canEdit;
@@ -549,7 +665,10 @@ class _ElList extends StatelessWidget {
   final void Function(int, int) onReorder;
   final String flowUnit;
   const _ElList(
-      {required this.rows,
+      {required this.items,
+      required this.r,
+      required this.ends,
+      required this.onAppend,
       this.flowUnit = 'm³/h',
       required this.selected,
       required this.band,
@@ -562,7 +681,8 @@ class _ElList extends StatelessWidget {
     final t = T.of(context);
     final cs = Theme.of(context).colorScheme;
     final u = FrictionUnits(settingsOf(context), projectFlowUnit: flowUnit);
-    if (rows.isEmpty) {
+    final res = r;
+    if (items.isEmpty) {
       return Center(
           child: Text(t('Eleman yok', 'No elements'),
               style: TextStyle(color: cs.onSurfaceVariant)));
@@ -570,10 +690,12 @@ class _ElList extends StatelessWidget {
     return ReorderableListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 4),
       buildDefaultDragHandles: false,
-      itemCount: rows.length,
+      itemCount: items.length,
       onReorderItem: onReorder,
       itemBuilder: (context, i) {
-        final r = rows[i];
+        final item = items[i];
+        final r = item.row;
+        if (r == null) return _header(context, t, cs, u, item.line);
         final sel = r.el.id == selected;
         return Material(
           key: ValueKey(r.el.id),
@@ -582,14 +704,16 @@ class _ElList extends StatelessWidget {
             onTap: () => onTap(r.el),
             child: Container(
               constraints: const BoxConstraints(minHeight: 60),
-              padding: const EdgeInsets.only(left: 12),
+              padding: EdgeInsets.only(left: item.line.isMain ? 12 : 10),
               decoration: BoxDecoration(
                   border: Border(bottom: BorderSide(color: cs.outlineVariant))),
               child: Row(children: [
                 SizedBox(
-                    width: 26,
-                    child: Text('${i + 1}',
+                    width: item.line.isMain ? 26 : 38,
+                    child: Text(rowNo(t, res, item.index),
+                        maxLines: 1,
                         style: TextStyle(
+                            fontSize: item.line.isMain ? null : 12.5,
                             fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
                             color: sel ? cs.secondary : cs.onSurfaceVariant))),
@@ -649,6 +773,62 @@ class _ElList extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _header(BuildContext context, T t, ColorScheme cs, FrictionUnits u, LineRun l) {
+    final crit = l.index == r.critical;
+    final noFlow = !l.isMain && l.tee!.draw <= 0;
+    final sub = noFlow
+        ? t('Uç debisi girilmedi', 'No end flow entered')
+        : [
+            u.trimFlow(t, l.qOut),
+            '${t('kayıp', 'loss')} ${u.nu(t, 'head', l.hLoss)}',
+            '${t('uç', 'end')} ${t.n(u.pressure(ends[l.index]), 2)} ${u.pressureSym}',
+          ].join(' · ');
+    return Material(
+      key: ValueKey('line-${l.tee?.id ?? 'main'}'),
+      color: cs.surfaceContainer,
+      child: InkWell(
+        onTap: l.isMain ? null : () => onTap(l.tee!),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: lineLabel(t, l.index)),
+                    if (!l.isMain)
+                      TextSpan(
+                          text: ' · ${t('te', 'tee')} ${rowNo(t, r, l.teeAt)}',
+                          style: TextStyle(fontWeight: FontWeight.w500, color: cs.onSurfaceVariant)),
+                    if (crit)
+                      TextSpan(
+                          text: ' · ${t('kritik hat', 'critical line')}',
+                          style: TextStyle(color: cs.tertiary)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+                Text(sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: noFlow ? FontWeight.w700 : null,
+                        color: noFlow ? cs.error : cs.onSurfaceVariant)),
+              ]),
+            ),
+            if (canEdit)
+              IconButton(
+                  tooltip: t('Bu hattın sonuna ekle', 'Add to the end of this line'),
+                  onPressed: l.rows.isEmpty ? null : () => onAppend(l),
+                  icon: const Icon(Icons.add)),
+          ]),
+        ),
+      ),
     );
   }
 }

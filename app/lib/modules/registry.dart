@@ -88,7 +88,7 @@ String frictionSummary(T t, Project p, [AppSettings? s]) {
   final r = calculate(p);
   final u = FrictionUnits.of(s, p);
   return 'Hm ${u.nu(t, 'head', r.hTotal)} · Q ${u.flowText(t, p.flow)} · '
-      '${p.els.length} ${t('eleman', 'elements')}';
+      '${p.allEls.length} ${t('eleman', 'elements')}';
 }
 
 final List<ModuleDef> modules = [

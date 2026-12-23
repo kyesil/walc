@@ -73,16 +73,66 @@ class ElRow {
   /// Elemana giren ve çıkan debi (m³/s); te'de yan çıkıştan çekilen kadar azalır.
   final double qIn;
   final double qOut;
+
+  /// Te: diğer çıkışa giden yolun satırı (kendi K'si, kaybı, çapı ve yönüyle).
+  final ElRow? side;
   ElRow(this.el, this.spec, this.specOut, this.dMm, this.v, this.re, this.f, this.k,
-      this.hf, this.len, this.dz, this.dirIn, this.dirOut, {this.qIn = 0, double? qOut})
+      this.hf, this.len, this.dz, this.dirIn, this.dirOut, {this.qIn = 0, double? qOut, this.side})
       : qOut = qOut ?? qIn;
 
   /// Te'nin yan çıkışından çekilen debi (m³/s).
   double get qDraw => math.max(0.0, qIn - qOut);
 }
 
-class CalcResult {
+/// Hattın bir kolu. 0 numaralı kol ana hattır; diğerleri bir te'nin ikinci çıkışından başlar.
+/// `h...` ve [totalLen] değerleri hat başından bu kolun ucuna kadar olan yolun toplamıdır.
+class LineRun {
+  final int index;
+
+  /// Ayrıldığı kol (-1: ana hat) ve te'nin `CalcResult.rows` içindeki sırası.
+  final int parent;
+  final int teeAt;
+
+  /// Te'nin bu kola bakan satırı (ana hatta null).
+  final ElRow? teeRow;
+
+  /// İlk satırının `CalcResult.rows` içindeki sırası.
+  final int first;
   final List<ElRow> rows;
+  final double qIn;
+  final double qOut;
+  final double totalLen;
+  final double hMajor;
+  final double hMinor;
+  final double hStatic;
+  final PipeSpec endSpec;
+  final Vec3 endDir;
+  final double vOut;
+  const LineRun(this.index, this.parent, this.teeAt, this.teeRow, this.first, this.rows,
+      this.qIn, this.qOut, this.totalLen, this.hMajor, this.hMinor, this.hStatic,
+      this.endSpec, this.endDir, this.vOut);
+
+  bool get isMain => index == 0;
+
+  /// Kolun ayrıldığı te (ana hatta null).
+  El? get tee => teeRow?.el;
+  double get hLoss => hMajor + hMinor;
+
+  /// Kolun kendi kaybı (te'nin bu kola yazılan kaybı dahil), m.
+  double get ownLoss => rows.fold(teeRow?.hf ?? 0, (a, x) => a + x.hf);
+}
+
+/// Hesap sonucu. Toplamlar ([hLoss], [hStatic], [totalLen], [endSpec] …) kritik hattın,
+/// yani en yüksek basma yüksekliği isteyen uca giden yolun değerleridir.
+class CalcResult {
+  /// Bütün satırlar: önce ana hat, sonra [lines] sırasıyla kollar.
+  final List<ElRow> rows;
+
+  /// Ana hat ve kollar (en az bir öğe).
+  final List<LineRun> lines;
+
+  /// Kritik hattın [lines] içindeki sırası.
+  final int critical;
   final double q; // m3/s
   final double rho;
   final double nu;
@@ -99,7 +149,31 @@ class CalcResult {
   final double pumpEff;
   CalcResult(this.rows, this.q, this.rho, this.nu, this.totalLen, this.hMajor,
       this.hMinor, this.hStatic, this.hPressure, this.vOut, this.vMax, this.vMin,
-      this.endSpec, this.endDir, this.pumpEff);
+      this.endSpec, this.endDir, this.pumpEff, this.lines, this.critical);
+
+  bool get branched => lines.length > 1;
+
+  /// Bütün borular (kollar dahil), m.
+  double get pipeLen => rows.fold(0.0, (a, x) => a + x.len);
+
+  /// Hat başından [line] kolunun ucuna giden yol: (rows sırası, satır).
+  List<(int, ElRow)> pathOf(int line) {
+    final l = lines[line];
+    return [
+      if (l.parent >= 0) ...[
+        ...pathOf(l.parent).takeWhile((e) => e.$1 != l.teeAt),
+        (l.teeAt, l.teeRow!),
+      ],
+      for (final (i, x) in l.rows.indexed) (l.first + i, x),
+    ];
+  }
+
+  /// Kritik hattın yolu.
+  List<(int, ElRow)> get path => pathOf(critical);
+
+  /// [row] satırının bulunduğu kol.
+  LineRun lineOfRow(int row) => lines.lastWhere((l) => l.first <= row && l.rows.isNotEmpty,
+      orElse: () => lines.first);
 
   double get hLoss => hMajor + hMinor;
 
@@ -124,95 +198,130 @@ CalcResult calculate(Project p, {double? qOverride}) {
   final q0 = qOverride ?? qDesign;
   // Yan çıkışlardan çekilen debiler sistem eğrisinde debiyle orantılı ölçeklenir.
   final drawScale = qOverride == null || qDesign <= 0 ? 1.0 : qOverride / qDesign;
-  var q = q0;
   final rho = p.rho, nu = p.nu;
-  var spec = p.startSpec.copy();
-  var dir = dirVec(p.startDir);
-  final rows = <ElRow>[];
-  double totalLen = 0, hMajor = 0, hMinor = 0, z = 0;
+  final all = <ElRow>[];
+  final lines = <LineRun?>[];
   double vMax = 0, vMin = double.infinity;
-
-  double vel(double dMm) => q <= 0 ? 0 : q / _area(dMm);
   double hv(double v) => v * v / (2 * gravity);
 
-  for (final e in p.els) {
-    final d = spec.idMm;
-    final v = vel(d);
-    final re = nu > 0 ? v * d / 1000 / nu : 0.0;
-    final specIn = spec;
-    final dirIn = dir;
-    final qIn = q;
-    double k = 0, hf = 0, f = 0, len = 0, dz = 0, dCalc = d, vCalc = v;
+  void walk(List<El> els, PipeSpec spec, Vec3 dir, double q, double len0, double maj0,
+      double min0, double z0,
+      {int parent = -1, int teeAt = -1, ElRow? teeRow}) {
+    final index = lines.length;
+    lines.add(null); // sıra numarası alt kollardan önce ayrılır
+    final first = all.length;
+    final rows = <ElRow>[];
+    final branches = <void Function()>[];
+    final qStart = q;
+    var totalLen = len0, hMajor = maj0, hMinor = min0, z = z0;
+    double vel(double dMm) => q <= 0 ? 0 : q / _area(dMm);
 
-    switch (e.type) {
-      case 'pipe':
-        len = e.len;
-        f = frictionFactor(re, spec.roughMm / d);
-        hf = f * len / (d / 1000) * hv(v);
-        dz = dir.z * len;
-        totalLen += len;
-        hMajor += hf;
-        if (len > 0) {
-          vMax = math.max(vMax, v);
-          vMin = math.min(vMin, v);
-        }
-      case 'elbow':
-        k = elbowFt(e.kind, e.angle) * fT(d);
-        hf = k * hv(v);
-        dir = turn(dir, e.to, e.angle);
-      case 'tee':
-        if (e.kind == 'branch') {
-          k = 60 * fT(d);
+    for (final e in els) {
+      final d = spec.idMm;
+      final v = vel(d);
+      final re = nu > 0 ? v * d / 1000 / nu : 0.0;
+      final specIn = spec;
+      final dirIn = dir;
+      final qIn = q;
+      double k = 0, hf = 0, f = 0, len = 0, dz = 0, dCalc = d, vCalc = v;
+      ElRow? side;
+
+      switch (e.type) {
+        case 'pipe':
+          len = e.len;
+          f = frictionFactor(re, spec.roughMm / d);
+          hf = f * len / (d / 1000) * hv(v);
+          dz = dir.z * len;
+          totalLen += len;
+          hMajor += hf;
+          if (len > 0) {
+            vMax = math.max(vMax, v);
+            if (v > 0) vMin = math.min(vMin, v);
+          }
+        case 'elbow':
+          k = elbowFt(e.kind, e.angle) * fT(d);
           hf = k * hv(v);
-          dir = turn(dir, e.to, 90);
+          dir = turn(dir, e.to, e.angle);
+        case 'tee':
+          // iki çıkışın kaybı ayrı: branşa dönüş 60·fT (+ daralma), düz geçiş 20·fT
+          (double, double, PipeSpec, Vec3) leg(bool toBranch) {
+            if (!toBranch) return (20 * fT(d), 20 * fT(d) * hv(v), specIn, dirIn);
+            final kb = 60 * fT(d);
+            var h = kb * hv(v);
+            if (e.spec != null) {
+              final d2 = e.spec!.idMm;
+              h += reducerK(d, d2, theta: 180) * hv(vel(math.min(d, d2)));
+            }
+            return (kb, h, e.spec?.copy() ?? specIn, turn(dirIn, e.to, 90));
+          }
+
+          final toBranch = e.kind == 'branch';
+          final (sk, sh, sSpec, sDir) = leg(!toBranch);
+          final sideQ = math.min(q, e.sideFlow * drawScale);
+          side = ElRow(e, specIn, sSpec, d, v, re, 0, sk, sideQ > 0 ? sh : 0, 0, 0, dirIn, sDir,
+              qIn: qIn, qOut: sideQ);
+          if (e.side.isNotEmpty) {
+            final (l, mj, mn, zz, at, s) = (totalLen, hMajor, hMinor, z, first + rows.length, side);
+            branches.add(() => walk(e.side, sSpec, sDir, sideQ, l, mj, mn + s.hf, zz,
+                parent: index, teeAt: at, teeRow: s));
+          }
+          (k, hf, spec, dir) = leg(toBranch);
+          // kola giden debi: sonraki elemanlar kalan debiyle hesaplanır
+          q = math.max(0.0, q - sideQ);
+        case 'reducer':
           if (e.spec != null) {
             final d2 = e.spec!.idMm;
-            final ds = math.min(d, d2);
-            final kr = reducerK(d, d2, theta: 180);
-            hf += kr * hv(vel(ds));
+            dCalc = math.min(d, d2);
+            vCalc = vel(dCalc);
+            k = reducerK(d, d2);
+            hf = k * hv(vCalc);
             spec = e.spec!.copy();
           }
-        } else {
-          k = 20 * fT(d);
+        case 'fit':
+          final fd = fitById(e.fit);
+          k = throttledK(fd, fitK(fd, d, fT(d)), e.open);
           hf = k * hv(v);
-        }
-        // hesaplanmayan çıkıştan çekilen debi: sonraki elemanlar kalan debiyle hesaplanır
-        if (e.draw > 0) q = math.max(0.0, q - e.draw * drawScale);
-      case 'reducer':
-        if (e.spec != null) {
-          final d2 = e.spec!.idMm;
-          dCalc = math.min(d, d2);
-          vCalc = vel(dCalc);
-          k = reducerK(d, d2);
-          hf = k * hv(vCalc);
-          spec = e.spec!.copy();
-        }
-      case 'fit':
-        final fd = fitById(e.fit);
-        k = throttledK(fd, fitK(fd, d, fT(d)), e.open);
-        hf = k * hv(v);
-      case 'custom':
-        // kütüphaneden eklenen eleman: K projedeki tanımdan (çap / Re'ye bağlı olabilir)
-        final kr = e.rec == null
-            ? double.nan
-            : snapshotK(e.rec!, dMm: d, re: nu > 0 ? v * d / 1000 / nu : null);
-        k = kr.isFinite && kr >= 0 ? kr : e.k;
-        hf = k * hv(v);
-        if (e.dh > 0) {
-          final ratio = qDesign > 0 ? q / qDesign : 1.0;
-          hf += e.dh * ratio * ratio;
-        }
+        case 'custom':
+          // kütüphaneden eklenen eleman: K projedeki tanımdan (çap / Re'ye bağlı olabilir)
+          final kr = e.rec == null
+              ? double.nan
+              : snapshotK(e.rec!, dMm: d, re: nu > 0 ? v * d / 1000 / nu : null);
+          k = kr.isFinite && kr >= 0 ? kr : e.k;
+          hf = k * hv(v);
+          // sabit kayıp, elemandan tasarımda geçen debi içindir
+          if (e.dh > 0 && (q > 0 || qDesign <= 0)) hf += e.dh * drawScale * drawScale;
+      }
+      if (e.type != 'pipe') hMinor += hf;
+      z += dz;
+      rows.add(ElRow(e, specIn, spec, dCalc, vCalc,
+          nu > 0 ? vCalc * dCalc / 1000 / nu : 0, f, k, hf, len, dz, dirIn, dir,
+          qIn: qIn, qOut: q, side: side));
     }
-    if (e.type != 'pipe') hMinor += hf;
-    z += dz;
-    rows.add(ElRow(e, specIn, spec, dCalc, vCalc,
-        nu > 0 ? vCalc * dCalc / 1000 / nu : 0, f, k, hf, len, dz, dirIn, dir,
-        qIn: qIn, qOut: q));
+    all.addAll(rows);
+    lines[index] = LineRun(index, parent, teeAt, teeRow, first, rows, qStart, q, totalLen,
+        hMajor, hMinor, z, spec, dir, vel(spec.idMm));
+    for (final b in branches) {
+      b();
+    }
   }
 
+  walk(p.els, p.startSpec.copy(), dirVec(p.startDir), q0, 0, 0, 0, 0);
+  final runs = [for (final l in lines) l!];
+
+  // Kritik hat: akış olan uçlardan en yüksek basma yüksekliğini isteyen. Debi sıfırken
+  // hangi uçların çalıştığı tasarım debisinden belli olur.
+  final ref = runs.length > 1 && q0 <= 0 && qDesign > 0 ? calculate(p).lines : runs;
+  final qMin = 1e-9 * (q0 <= 0 ? qDesign : q0);
+  var crit = -1;
+  for (final (i, l) in runs.indexed) {
+    if (ref[i].qOut <= qMin) continue;
+    if (crit < 0 || l.hStatic + l.hLoss > runs[crit].hStatic + runs[crit].hLoss) crit = i;
+  }
+  if (crit < 0) crit = 0;
+  final c = runs[crit];
   final hPressure = (p.p2Bar - p.p1Bar) * 1e5 / (rho * gravity);
-  return CalcResult(rows, q0, rho, nu, totalLen, hMajor, hMinor, z, hPressure,
-      vel(spec.idMm), vMax, vMin.isFinite ? vMin : 0, spec, dir, p.pumpEff);
+  return CalcResult(all, q0, rho, nu, c.totalLen, c.hMajor, c.hMinor, c.hStatic, hPressure,
+      c.vOut, vMax, vMin.isFinite ? vMin : 0, c.endSpec, c.endDir, p.pumpEff, runs, crit);
 }
 
 /// Sistem eğrisi noktaları: (Q m3/s, H m)

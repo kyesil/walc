@@ -27,37 +27,58 @@ class IsoSeg {
   final Vec3 wa;
   final Vec3 wb;
   final Vec3? ws;
+
+  /// Bir önceki / sonraki elemanın sırası (-1: yok). Kolun ilk elemanından önce te gelir.
+  final int prev;
+  final int next;
   const IsoSeg(this.row, this.a, this.b, this.stub, this.label,
-      {this.wa = const Vec3(0, 0, 0), this.wb = const Vec3(0, 0, 0), this.ws});
+      {this.prev = -1, this.next = -1, this.wa = const Vec3(0, 0, 0), this.wb = const Vec3(0, 0, 0), this.ws});
   Offset get mid => (a + b) / 2;
+}
+
+/// Çizimde dokunulan yer: eleman ve te'nin boş ikinci ağzı mı ([side]).
+typedef IsoHit = ({String id, bool side});
+
+/// Bir kolun ucu.
+class IsoEnd {
+  final LineRun line;
+  final Offset at;
+  final double angle;
+  const IsoEnd(this.line, this.at, this.angle);
 }
 
 class IsoLayout {
   final List<IsoSeg> segs;
   final Offset start;
-  final Offset end;
-  final double endAngle;
+
+  /// Ana hattın ve kolların uçları (`CalcResult.lines` sırasıyla).
+  final List<IsoEnd> ends;
+  final int critical;
 
   /// Pixels per layout unit and screen offset: `screen = isoProject(w)·scale + off`.
   final double scale;
   final Offset off;
-  const IsoLayout(this.segs, this.start, this.end, this.endAngle,
+  const IsoLayout(this.segs, this.start, this.ends, this.critical,
       {this.scale = 1, this.off = Offset.zero});
 
   IsoProjection get proj => IsoProjection(scale, off);
 
   /// Dokunulan noktaya en yakın eleman.
-  String? hit(Offset p, {double tolerance = 30}) {
-    String? best;
+  IsoHit? hit(Offset p, {double tolerance = 30}) {
+    IsoHit? best;
     var bestD = tolerance;
+    void test(double d, String id, bool side) {
+      if (d < bestD) {
+        bestD = d;
+        best = (id: id, side: side);
+      }
+    }
+
     for (final s in segs) {
       final d = _distToSeg(p, s.a, s.b);
       // boru dışı elemanlar küçük olduğu için öncelikli
-      final w = s.row.el.type == 'pipe' ? d : d * 0.6;
-      if (w < bestD) {
-        bestD = w;
-        best = s.row.el.id;
-      }
+      test(s.row.el.type == 'pipe' ? d : d * 0.6 - 2, s.row.el.id, false);
+      if (s.stub != null) test((p - s.stub!).distance * 0.6, s.row.el.id, true);
     }
     return best;
   }
@@ -75,33 +96,40 @@ double _distToSeg(Offset p, Offset a, Offset b) {
 /// [u]: uzunluk etiketlerinin birimi.
 IsoLayout layoutIso(CalcResult r, Size size, T t,
     {double pad = 44, FrictionUnits u = const FrictionUnits(null)}) {
-  var pos = const Vec3(0, 0, 0);
   final raw = <(ElRow, Vec3, Vec3, Vec3?, String?)>[];
-  String? lastSize;
-  for (final row in r.rows) {
-    final e = row.el;
-    final a = pos;
-    Vec3? stub;
-    String? label;
-    switch (e.type) {
-      case 'pipe':
-        pos = pos + row.dirIn * (1.0 + 1.4 * math.log(1 + e.len) / math.ln10);
-        final sz = row.spec.short;
-        final len = u.trimU(t, 'length', e.len);
-        label = sz == lastSize ? len : '$sz · $len';
-        lastSize = sz;
-      case 'elbow':
-        break;
-      case 'tee':
-        stub = e.kind == 'branch'
-            ? pos + row.dirIn * 0.55
-            : pos + turn(row.dirIn, e.to, 90) * 0.55;
-        if (row.qDraw > 0) label = 'Q ${u.trimFlow(t, row.qDraw)}';
-      default:
-        pos = pos + row.dirIn * 1.0;
-        if (e.type == 'fit' && e.open < 100) label = t('%${e.open.round()}', '${e.open.round()}%');
+  final lineEnd = <Vec3>[];
+  final lastSizes = <int, String>{}; // te sırası -> kolun başındaki etiketli çap
+  for (final l in r.lines) {
+    // kol, te'nin merkezinden başlar
+    var pos = l.isMain ? const Vec3(0, 0, 0) : raw[l.teeAt].$2;
+    var lastSize = lastSizes[l.teeAt];
+    for (final (k, row) in l.rows.indexed) {
+      final e = row.el;
+      final a = pos;
+      Vec3? stub;
+      String? label;
+      switch (e.type) {
+        case 'pipe':
+          pos = pos + row.dirIn * (1.0 + 1.4 * math.log(1 + e.len) / math.ln10);
+          final sz = row.spec.short;
+          final len = u.trimU(t, 'length', e.len);
+          label = sz == lastSize ? len : '$sz · $len';
+          lastSize = sz;
+        case 'elbow':
+          break;
+        case 'tee':
+          if (e.side.isEmpty) {
+            stub = pos + (row.side?.dirOut ?? row.dirIn) * 0.55;
+            if (row.qDraw > 0) label = 'Q ${u.trimFlow(t, row.qDraw)}';
+          }
+          if (lastSize != null) lastSizes[l.first + k] = lastSize;
+        default:
+          pos = pos + row.dirIn * 1.0;
+          if (e.type == 'fit' && e.open < 100) label = t('%${e.open.round()}', '${e.open.round()}%');
+      }
+      raw.add((row, a, pos, stub, label));
     }
-    raw.add((row, a, pos, stub, label));
+    lineEnd.add(pos);
   }
 
   final pts = <Offset>[
@@ -128,15 +156,23 @@ IsoLayout layoutIso(CalcResult r, Size size, T t,
       (size.height - bh * scale) / 2 - minY * scale);
   Offset tr(Vec3 v) => isoProject(v) * scale + off;
 
+  int prevOf(LineRun l, int i) => i > l.first ? i - 1 : l.teeAt;
+  int nextOf(LineRun l, int i) => i < l.first + l.rows.length - 1 ? i + 1 : -1;
   return IsoLayout(
     [
-      for (final s in raw)
-        IsoSeg(s.$1, tr(s.$2), tr(s.$3), s.$4 == null ? null : tr(s.$4!), s.$5,
-            wa: s.$2, wb: s.$3, ws: s.$4)
+      for (final l in r.lines)
+        for (var i = l.first; i < l.first + l.rows.length; i++)
+          IsoSeg(raw[i].$1, tr(raw[i].$2), tr(raw[i].$3),
+              raw[i].$4 == null ? null : tr(raw[i].$4!), raw[i].$5,
+              prev: prevOf(l, i),
+              next: nextOf(l, i),
+              wa: raw[i].$2,
+              wb: raw[i].$3,
+              ws: raw[i].$4)
     ],
     tr(const Vec3(0, 0, 0)),
-    tr(pos),
-    dirScreenAngle(r.endDir),
+    [for (final l in r.lines) IsoEnd(l, tr(lineEnd[l.index]), dirScreenAngle(l.endDir))],
+    r.critical,
     scale: scale,
     off: off,
   );
@@ -232,22 +268,25 @@ IsoOverlay buildIsoOverlay(T t, Project p, CalcResult r, FrictionView v,
       title = t('Birim kayıp', 'Unit loss');
       unit = u.unitLoss;
       // fittings take the unit loss of the pipe run they sit in
-      double? last;
-      for (var i = 0; i < n; i++) {
-        final row = r.rows[i];
-        if (row.el.type == 'pipe' && row.len > 0) last = unitLossPer100(row);
-        if (row.el.type == 'reducer' || (row.el.type == 'tee' && row.el.spec != null)) {
-          last = null;
+      for (final l in r.lines) {
+        final end = l.first + l.rows.length;
+        double? last;
+        for (var i = l.first; i < end; i++) {
+          final row = r.rows[i];
+          if (row.el.type == 'pipe' && row.len > 0) last = unitLossPer100(row);
+          if (row.el.type == 'reducer' || (row.el.type == 'tee' && row.el.spec != null)) {
+            last = null;
+          }
+          values[i] = row.el.type == 'pipe' ? (row.len > 0 ? unitLossPer100(row) : null) : last;
         }
-        values[i] = row.el.type == 'pipe' ? (row.len > 0 ? unitLossPer100(row) : null) : last;
-      }
-      // fill leading fittings from the first following pipe of the same run
-      double? next;
-      for (var i = n - 1; i >= 0; i--) {
-        final row = r.rows[i];
-        if (row.el.type == 'pipe' && row.len > 0) next = values[i];
-        if (values[i] == null && row.el.type != 'pipe') values[i] = next;
-        if (row.el.type == 'reducer') next = null;
+        // fill leading fittings from the first following pipe of the same run
+        double? next;
+        for (var i = end - 1; i >= l.first; i--) {
+          final row = r.rows[i];
+          if (row.el.type == 'pipe' && row.len > 0) next = values[i];
+          if (values[i] == null && row.el.type != 'pipe') values[i] = next;
+          if (row.el.type == 'reducer') next = null;
+        }
       }
       final lim = settings == null ? const AdvisorLimits() : advisorLimitsForProject(p, settings);
       marks = [(lim.unitWarn, t.trim(lim.unitWarn)), (lim.unitStrong, t.trim(lim.unitStrong))];
@@ -313,7 +352,10 @@ IsoOverlay buildIsoOverlay(T t, Project p, CalcResult r, FrictionView v,
 class IsoView extends StatefulWidget {
   final CalcResult result;
   final String? selectedId;
-  final ValueChanged<String?>? onSelect;
+
+  /// Seçim te'nin ikinci çıkışında mı (sonraki eleman kola eklenir).
+  final bool selectedSide;
+  final ValueChanged<IsoHit?>? onSelect;
   final FrictionView view;
   final IsoOverlay overlay;
 
@@ -329,6 +371,7 @@ class IsoView extends StatefulWidget {
     super.key,
     required this.result,
     this.selectedId,
+    this.selectedSide = false,
     this.onSelect,
     this.view = const FrictionView(),
     this.overlay = const IsoOverlay(),
@@ -375,7 +418,9 @@ class _IsoViewState extends State<IsoView> {
           size: size,
           painter: _IsoPainter(layout, w.selectedId, cs, t, w.view, w.overlay, w.highlight,
               Theme.of(context).textTheme.labelSmall ?? const TextStyle(),
-              w.onSelect == null ? 1 : _zoom),
+              w.onSelect == null ? 1 : _zoom,
+              selectedSide: w.selectedSide,
+              openMarks: w.onSelect != null),
         ),
       );
       final legend = w.legend && w.overlay.coloured
@@ -505,8 +550,12 @@ class _IsoPainter extends CustomPainter {
   final Set<String> highlight;
   final TextStyle base;
   final double zoom;
+  final bool selectedSide;
+
+  /// Te'nin boş ağzında "+" (buradan devam edilebilir).
+  final bool openMarks;
   _IsoPainter(this.l, this.selectedId, this.cs, this.t, this.view, this.ov, this.highlight,
-      this.base, this.zoom);
+      this.base, this.zoom, {this.selectedSide = false, this.openMarks = false});
 
   bool get _dark => cs.brightness == Brightness.dark;
 
@@ -550,13 +599,15 @@ class _IsoPainter extends CustomPainter {
         _label(canvas, s, ov.labels[i]!, placed, above: false, swatch: _valueColor(i));
       }
     }
-    _ends(canvas);
+    _openMarks(canvas);
+    _ends(canvas, placed);
   }
 
   void _glow(Canvas canvas) {
     for (final s in l.segs) {
       final id = s.row.el.id;
       final sel = id == selectedId;
+      if (sel && selectedSide && s.stub != null) continue; // ağızdaki "+" işaretlenir
       if (!sel && !highlight.contains(id)) continue;
       final w = _w(s.row.spec);
       final hl = Paint()
@@ -597,8 +648,8 @@ class _IsoPainter extends CustomPainter {
       final d = 2 * rW(row.spec);
       var tl = factor * d * math.tan(th / 2);
       if (row.el.kind == 'mitre') tl = d * 0.9;
-      final prev = i > 0 ? wlen(segs[i - 1]) : 0.0;
-      final next = i < n - 1 ? wlen(segs[i + 1]) : 0.0;
+      final prev = segs[i].prev >= 0 ? wlen(segs[segs[i].prev]) : 0.0;
+      final next = segs[i].next >= 0 ? wlen(segs[segs[i].next]) : 0.0;
       tl = math.min(tl, math.min(prev, next) * 0.45);
       tan[i] = tl;
     }
@@ -627,22 +678,21 @@ class _IsoPainter extends CustomPainter {
           }
         case 'tee':
           final out = row.dirOut;
-          final stubDir = s.ws == null ? d : (s.ws! - s.wa).unit;
+          final stubDir = row.side?.dirOut ?? d;
           final rOut = rW(row.specOut);
-          final branchR = row.el.kind == 'branch' ? rOut : r;
+          final branchR = row.el.kind == 'branch' ? rOut : rW(row.side?.specOut ?? row.spec);
           if (s.ws != null) {
             // çekiş varsa ağız açık (akış çıkar), yoksa kör flanşla kapalı
             final open = row.qDraw > 0;
-            sc.tube(s.wa, s.ws!, r * (row.el.kind == 'branch' ? 1 : 0.92), m,
+            sc.tube(s.wa, s.ws!, row.el.kind == 'branch' ? r : math.min(branchR, r) * 0.92, m,
                 capA: IsoCap.none, capB: open ? IsoCap.open : IsoCap.closed);
             if (!open) {
               collars.tube(s.ws! - stubDir * (r * 0.12), s.ws!, r * 1.55, pal.zinc, bolts: 4);
             }
           }
-          final runDir = row.el.kind == 'branch' ? d : d;
           final brDir = row.el.kind == 'branch' ? out : stubDir;
           final c1 = IsoMat(Color.lerp(m.base, Colors.white, 0.1)!, gloss: m.gloss);
-          collars.tube(s.wa - runDir * (r * 1.3), s.wa + runDir * (r * 1.3), r * 1.18, c1);
+          collars.tube(s.wa - d * (r * 1.3), s.wa + d * (r * 1.3), r * 1.18, c1);
           collars.tube(s.wa, s.wa + brDir * (r * 1.4), math.min(branchR, r) * 1.18, c1);
         case 'reducer':
           final r2 = rW(row.specOut);
@@ -651,14 +701,15 @@ class _IsoPainter extends CustomPainter {
           final len = wlen(s);
           if (len < 1e-9) break;
           var a = s.wa, b = s.wb;
-          if (i > 0 && segs[i - 1].row.el.type == 'elbow') a = a + d * tan[i - 1];
-          if (i < n - 1 && segs[i + 1].row.el.type == 'elbow') b = b - d * tan[i + 1];
+          if (s.prev >= 0 && segs[s.prev].row.el.type == 'elbow') a = a + d * tan[s.prev];
+          if (s.next >= 0 && segs[s.next].row.el.type == 'elbow') b = b - d * tan[s.next];
           sc.tube(a, b, r, m,
-              capA: i == 0 ? IsoCap.open : IsoCap.none,
-              capB: i == n - 1 ? IsoCap.open : IsoCap.none);
+              capA: s.prev < 0 ? IsoCap.open : IsoCap.none,
+              capB: s.next < 0 ? IsoCap.open : IsoCap.none);
       }
     }
-    sc.draw(canvas, pr, pal, sort: false);
+    // tek hatta sıra yeterli; kollar birbirinin önünden geçebilir
+    sc.draw(canvas, pr, pal, sort: l.ends.length > 1);
     collars.draw(canvas, pr, pal);
 
     // equipment illustrations on top of the line
@@ -901,7 +952,26 @@ class _IsoPainter extends CustomPainter {
     tp.paint(canvas, Offset(rect.left + 3 * _ls + sw, c.dy - tp.height / 2));
   }
 
-  void _ends(Canvas canvas) {
+  void _openMarks(Canvas canvas) {
+    if (!openMarks) return;
+    for (final s in l.segs) {
+      if (s.stub == null || s.row.qDraw > 0 && !(selectedSide && s.row.el.id == selectedId)) continue;
+      final sel = selectedSide && s.row.el.id == selectedId;
+      final d = s.stub! - s.a;
+      final c = s.stub! + (d.distance < 1 ? Offset.zero : d / d.distance * 13);
+      canvas.drawCircle(c, 9, Paint()..color = sel ? cs.secondary : cs.surfaceContainerLowest);
+      final line = Paint()
+        ..color = sel ? cs.secondary : cs.outline
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+      canvas.drawCircle(c, 9, line);
+      line.color = sel ? cs.onSecondary : cs.onSurfaceVariant;
+      canvas.drawLine(c - const Offset(4.5, 0), c + const Offset(4.5, 0), line);
+      canvas.drawLine(c - const Offset(0, 4.5), c + const Offset(0, 4.5), line);
+    }
+  }
+
+  void _ends(Canvas canvas, List<Rect> placed) {
     canvas.drawCircle(l.start, 7, Paint()..color = cs.tertiary);
     canvas.drawCircle(
         l.start,
@@ -910,17 +980,35 @@ class _IsoPainter extends CustomPainter {
           ..color = cs.surface
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2);
-    final u = Offset(math.cos(l.endAngle), math.sin(l.endAngle));
-    final n = Offset(-u.dy, u.dx);
-    final base = l.end + u * (view.schematic ? 0 : _w(l.segs.last.row.specOut) * 0.6 + 4);
-    final tip = base + u * 13;
-    canvas.drawPath(
-        Path()
-          ..moveTo(tip.dx, tip.dy)
-          ..lineTo((base + n * 7).dx, (base + n * 7).dy)
-          ..lineTo((base - n * 7).dx, (base - n * 7).dy)
-          ..close(),
-        Paint()..color = cs.tertiary);
+    final branched = l.ends.length > 1;
+    for (final e in l.ends) {
+      final crit = e.line.index == l.critical;
+      final color = crit ? cs.tertiary : cs.outline;
+      final u = Offset(math.cos(e.angle), math.sin(e.angle));
+      final n = Offset(-u.dy, u.dx);
+      final base = e.at + u * (view.schematic ? 0 : _w(e.line.endSpec) * 0.6 + 4);
+      final tip = base + u * 13;
+      canvas.drawPath(
+          Path()
+            ..moveTo(tip.dx, tip.dy)
+            ..lineTo((base + n * 7).dx, (base + n * 7).dy)
+            ..lineTo((base - n * 7).dx, (base - n * 7).dy)
+            ..close(),
+          Paint()..color = color);
+      if (!branched) continue;
+      final text = crit
+          ? '${lineLabel(t, e.line.index)} · ${t('kritik', 'critical')}'
+          : lineLabel(t, e.line.index);
+      final tp = _tp(text, 11.5 * _ls, crit ? cs.tertiary : cs.onSurfaceVariant, bold: true);
+      final w = tp.width + 6 * _ls, h = tp.height + 2 * _ls;
+      final reach = (w * u.dx.abs() + h * u.dy.abs()) / 2 + 3;
+      final rect = Rect.fromCenter(center: tip + u * reach, width: w, height: h);
+      if (placed.any((r) => r.overlaps(rect))) continue;
+      placed.add(rect);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(4 * _ls)),
+          Paint()..color = cs.surface.withValues(alpha: 0.88));
+      tp.paint(canvas, Offset(rect.left + 3 * _ls, rect.top + _ls));
+    }
   }
 
   void _axes(Canvas canvas, Size size) {

@@ -69,15 +69,19 @@ double _area(double dMm) => math.pi * math.pow(dMm / 1000, 2) / 4;
 /// `p = p1 + ρ·g·(Hpump − ΣhL − Δz − (v² − v0²)/2g)` with [p1Bar] gauge at
 /// the start and [pumpHead] m added there. The interval losses always add up
 /// to `r.hLoss`.
+///
+/// On a branched line the profile follows the path to the end of [line]
+/// (default: the critical one); [Station.row] always indexes `r.rows`.
 List<Station> lossProfile(CalcResult r,
-    {double step = 5, double p1Bar = 0, double pumpHead = 0}) {
-  final total = r.totalLen;
+    {double step = 5, double p1Bar = 0, double pumpHead = 0, int? line}) {
+  final path = r.pathOf(line ?? r.critical);
+  final total = r.lines[line ?? r.critical].totalLen;
   var st = step > 0 ? step : 5.0;
   if (total / st > 5000) st = total / 5000; // runaway guard
   final eps = 1e-9 * math.max(1.0, total);
   final rg = r.rho * gravity;
-  double vel(double dMm) => r.q <= 0 ? 0 : r.q / _area(dMm);
-  final v0 = r.rows.isEmpty ? 0.0 : vel(r.rows.first.spec.idMm);
+  double vel(double q, double dMm) => q <= 0 ? 0 : q / _area(dMm);
+  final v0 = path.isEmpty ? 0.0 : vel(r.q, path.first.$2.spec.idMm);
   double pAt(double h, double z, double v) =>
       p1Bar + rg * (pumpHead - h - z - (v * v - v0 * v0) / (2 * gravity)) / 1e5;
   double headAt(double h, double z, double v) =>
@@ -95,7 +99,7 @@ List<Station> lossProfile(CalcResult r,
     hPrev = sh;
   }
 
-  for (final (i, row) in r.rows.indexed) {
+  for (final (i, row) in path) {
     if (row.el.type == 'pipe' && row.len > 0) {
       if (pending != null) {
         emit(pending.$1, h, z, vCur, pending.$2, 1);
@@ -120,7 +124,7 @@ List<Station> lossProfile(CalcResult r,
     } else {
       h += row.hf;
       z += row.dz;
-      vCur = vel(row.specOut.idMm);
+      vCur = vel(row.qOut, row.specOut.idMm);
     }
   }
   // a pending station can only be the line end (later pipes would close it)
@@ -159,16 +163,18 @@ class GradePoint {
 ///
 /// EGL starts at `p1/ρg + v0²/2g + pumpHead` above the start elevation and
 /// falls by every row loss; fittings make vertical steps at a constant x.
-List<GradePoint> gradeLines(CalcResult r, {double p1Bar = 0, double pumpHead = 0}) {
+/// Follows the path to the end of [line] (default: the critical one).
+List<GradePoint> gradeLines(CalcResult r, {double p1Bar = 0, double pumpHead = 0, int? line}) {
+  final path = r.pathOf(line ?? r.critical);
   final rg = r.rho * gravity;
-  double vel(double dMm) => r.q <= 0 ? 0 : r.q / _area(dMm);
+  double vel(double q, double dMm) => q <= 0 ? 0 : q / _area(dMm);
   double hv(double v) => v * v / (2 * gravity);
-  if (r.rows.isEmpty) return const [];
-  var v = vel(r.rows.first.spec.idMm);
+  if (path.isEmpty) return const [];
+  var v = vel(r.q, path.first.$2.spec.idMm);
   var egl = p1Bar * 1e5 / rg + hv(v) + pumpHead;
   double x = 0, z = 0;
   final pts = <GradePoint>[GradePoint(0, 0, egl, egl - hv(v), -1)];
-  for (final (i, row) in r.rows.indexed) {
+  for (final (i, row) in path) {
     if (row.el.type == 'pipe') {
       v = row.v;
       x += row.len;
@@ -177,7 +183,7 @@ List<GradePoint> gradeLines(CalcResult r, {double p1Bar = 0, double pumpHead = 0
     } else {
       egl -= row.hf;
       z += row.dz;
-      v = vel(row.specOut.idMm);
+      v = vel(row.qOut, row.specOut.idMm);
     }
     pts.add(GradePoint(x, z, egl, egl - hv(v), i));
   }
@@ -187,18 +193,26 @@ List<GradePoint> gradeLines(CalcResult r, {double p1Bar = 0, double pumpHead = 0
 /// Gauge pressure (bar) per calculation row: at the middle of a pipe and
 /// right after any other element. Used to colour the drawing by pressure.
 List<double> rowPressures(CalcResult r, {double p1Bar = 0, double pumpHead = 0}) {
-  final g = gradeLines(r, p1Bar: p1Bar, pumpHead: pumpHead);
-  final out = <double>[];
-  for (var i = 0; i < r.rows.length; i++) {
-    final a = g[i], b = g[i + 1];
-    if (r.rows[i].el.type == 'pipe') {
-      out.add((a.pBar(r.rho) + b.pBar(r.rho)) / 2);
-    } else {
-      out.add(b.pBar(r.rho));
+  final out = List<double>.filled(r.rows.length, 0);
+  for (final l in r.lines) {
+    final g = gradeLines(r, p1Bar: p1Bar, pumpHead: pumpHead, line: l.index);
+    final skip = g.length - 1 - l.rows.length; // satırlar yolun sonundadır
+    for (var i = 0; i < l.rows.length; i++) {
+      final a = g[skip + i], b = g[skip + i + 1];
+      out[l.first + i] = l.rows[i].el.type == 'pipe'
+          ? (a.pBar(r.rho) + b.pBar(r.rho)) / 2
+          : b.pBar(r.rho);
     }
   }
   return out;
 }
+
+/// Gauge pressure (bar) at the end of every line of [r], in `r.lines` order.
+List<double> endPressures(CalcResult r, {double p1Bar = 0, double pumpHead = 0}) => [
+      for (final l in r.lines)
+        gradeLines(r, p1Bar: p1Bar, pumpHead: pumpHead, line: l.index).lastOrNull?.pBar(r.rho) ??
+            p1Bar
+    ];
 
 // ---------------------------------------------------- settings-driven view --
 

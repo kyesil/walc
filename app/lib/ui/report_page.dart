@@ -30,6 +30,76 @@ String fluidLabel(T t, Project p, [FrictionUnits u = const FrictionUnits(null)])
     ? '${t('Su', 'Water')} ${u.trimU(t, 'temperature', p.tempC)}'
     : fluidById(p.fluid).name(t.isTr);
 
+/// Eleman dökümünün bir satırı. Kollarda ilk satır, te'nin o kola yazılan kaybıdır.
+typedef BreakdownRow = ({String no, String title, String sub, ElRow row, bool onPath});
+
+List<BreakdownRow> breakdownRows(T t, CalcResult r, FrictionUnits u) {
+  final path = {for (final (_, x) in r.path) x};
+  return [
+    for (final l in r.lines) ...[
+      if (l.teeRow case final tee?)
+        (
+          no: '${t('K', 'B')}${l.index}.0',
+          title: '${t('Te', 'Tee')} ${rowNo(t, r, l.teeAt)} → ${lineLabel(t, l.index)}',
+          sub: [
+            if (tee.spec.short == tee.specOut.short) tee.spec.short else '${tee.spec.short} → ${tee.specOut.short}',
+            u.trimFlow(t, tee.qOut),
+          ].join(' · '),
+          row: tee,
+          onPath: path.contains(tee),
+        ),
+      for (final (k, x) in l.rows.indexed)
+        (
+          no: rowNo(t, r, l.first + k),
+          title: elTitle(t, x.el, u),
+          sub: elSubtitle(t, x, u),
+          row: x,
+          onPath: path.contains(x),
+        ),
+    ]
+  ];
+}
+
+/// Ana hat ve kolların özet tablosu (kol yoksa boş). İlk satır başlıktır; sayılar `num`.
+List<List<Object?>> lineSummary(T t, Project p, CalcResult r, FrictionUnits u) {
+  if (!r.branched) return const [];
+  final ends = endPressures(r, p1Bar: p.p1Bar, pumpHead: pumpHeadFor(lineRoleOf(p), r));
+  return [
+    [
+      t('Hat', 'Line'),
+      t('Başladığı te', 'Starts at tee'),
+      '${t('Uç debisi', 'End flow')} (${u.flowSym})',
+      '${t('Boy', 'Length')} (${u.sym('length')})',
+      '${t('Kendi kaybı', 'Own loss')} (${u.sym('head')})',
+      '${t('Uca kadar kayıp', 'Loss to the end')} (${u.sym('head')})',
+      '${t('Kot farkı', 'Elevation')} (${u.sym('elevation')})',
+      '${t('Uç basıncı', 'End pressure')} (${u.pressureSym})',
+      t('Kritik', 'Critical'),
+    ],
+    for (final l in r.lines)
+      [
+        lineLabel(t, l.index),
+        l.isMain ? '' : rowNo(t, r, l.teeAt),
+        u.flowSi(l.qOut),
+        u.v('length', l.rows.fold(0.0, (a, x) => a + x.len)),
+        u.v('head', l.ownLoss),
+        u.v('head', l.hLoss),
+        u.v('elevation', l.hStatic),
+        u.pressure(ends[l.index]),
+        l.index == r.critical ? t('evet', 'yes') : '',
+      ],
+  ];
+}
+
+/// Profil başlığı; kollu hatta hangi uca giden yol olduğu yazılır.
+String profileTitle(T t, CalcResult r) =>
+    '${t('Hat profili', 'Line profile')}${r.branched ? ' (${t('kritik hat', 'critical line')}: ${lineLabel(t, r.critical)})' : ''}';
+
+/// Kollu hatta toplamların hangi yola ait olduğunu söyleyen not.
+String criticalNote(T t, CalcResult r) => t(
+    'Hm ve kayıplar kritik hat içindir: hat başından ${lineLabel(t, r.critical)} ucuna. Bütün uçlarda aynı basınç istenir.',
+    'Hm and losses are for the critical line: from the start to the end of ${lineLabel(t, r.critical)}. The same pressure is required at every end.');
+
 /// Özet kartları + uyarılar + sistem eğrisi. Editörün geniş düzeninde de kullanılır.
 class ReportSummary extends StatelessWidget {
   final Project p;
@@ -100,7 +170,7 @@ class ReportSummary extends StatelessWidget {
           stat(t('Düz boru kaybı', 'Pipe loss'), u.n(t, 'head', r.hMajor), u.sym('head'),
               sub: '${u.trimU(t, 'length', r.totalLen, 1)} ${t('boru', 'pipe')}'),
           stat(t('Ekipman kaybı', 'Fitting loss'), u.n(t, 'head', r.hMinor), u.sym('head'),
-              sub: '${r.rows.where((x) => x.el.type != 'pipe').length} ${t('adet', 'pcs')}'),
+              sub: '${r.path.where((x) => x.$2.el.type != 'pipe').length} ${t('adet', 'pcs')}'),
           stat(t('Basınç farkı', 'Pressure diff.'), u.n(t, 'head', r.hPressure), u.sym('head'),
               sub: '${t.trim(u.pressure(p.p1Bar))} → ${t.trim(u.pressure(p.p2Bar))} ${u.pressureSym}'),
           stat(t('Mil gücü', 'Shaft power'), u.n(t, 'power', r.pShaft), u.sym('power'),
@@ -110,6 +180,12 @@ class ReportSummary extends StatelessWidget {
           for (final cell in cells) SizedBox(width: w, child: cell),
         ]);
       }),
+      if (r.branched)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(criticalNote(t, r),
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+        ),
       for (final w in warn)
         Container(
           margin: const EdgeInsets.only(top: 10),
@@ -379,11 +455,11 @@ class _ReportPageState extends State<ReportPage> {
           DataColumn(label: Text('hf ${u.sym('head')}'), numeric: true),
         ],
         rows: [
-          for (final (i, x) in r.rows.indexed)
+          for (final (:no, :title, :sub, row: x, onPath: _) in breakdownRows(t, r, u))
             DataRow(cells: [
-              DataCell(Text('${i + 1}')),
-              DataCell(Text(elTitle(t, x.el, u))),
-              DataCell(Text(elSubtitle(t, x, u))),
+              DataCell(Text(no)),
+              DataCell(Text(title)),
+              DataCell(Text(sub)),
               DataCell(Text(u.n(t, 'diameter', x.dMm, 1))),
               DataCell(Text(u.n(t, 'velocity', x.v))),
               DataCell(Text(t.n(x.re, 0))),
@@ -395,6 +471,28 @@ class _ReportPageState extends State<ReportPage> {
         ],
       ),
     );
+
+    final summary = lineSummary(t, p, r, u);
+    final linesTable = summary.isEmpty
+        ? null
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columnSpacing: 18,
+              headingRowHeight: 44,
+              dataRowMinHeight: 44,
+              dataRowMaxHeight: 52,
+              columns: [
+                for (final h in summary.first) DataColumn(label: Text('$h')),
+              ],
+              rows: [
+                for (final row in summary.skip(1))
+                  DataRow(cells: [
+                    for (final c in row) DataCell(Text(c is num ? t.n(c.toDouble(), 2) : '$c')),
+                  ]),
+              ],
+            ),
+          );
 
     final inputs = Card(
       child: Padding(
@@ -472,6 +570,10 @@ class _ReportPageState extends State<ReportPage> {
             if (p.els.isNotEmpty) ...[
               SectionTitle(t('İzometri (ölçeksiz)', 'Isometric (not to scale)')),
               isoCard,
+              if (linesTable != null) ...[
+                SectionTitle(t('Kollar', 'Branches')),
+                Card(child: linesTable),
+              ],
               SectionTitle(t('Hızlar', 'Velocities')),
               Card(
                 child: Padding(
@@ -490,7 +592,7 @@ class _ReportPageState extends State<ReportPage> {
               ),
               SectionTitle(t('Öneriler', 'Suggestions')),
               AdvicePanel(p: p, list: adv, triggers: trig, showTitle: false),
-              SectionTitle(t('Hat profili', 'Line profile')),
+              SectionTitle(profileTitle(t, r)),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -581,8 +683,8 @@ List<XlsxSheet> buildReportSheets(
   final vst = velocityStats(r, band);
   final u = FrictionUnits.of(s, p);
   final role = lineRoleOf(p);
-  final fittingRows = [for (final (i, x) in r.rows.indexed) if (x.el.type != 'pipe') (i, x)];
-  final pipeRows = [for (final (i, x) in r.rows.indexed) if (x.el.type == 'pipe') (i, x)];
+  final rows = breakdownRows(t, r, u);
+  final branches = lineSummary(t, p, r, u);
 
   List<Object?> q(String label, String quantity, double v) =>
       [label, u.v(quantity, v), u.sym(quantity)];
@@ -597,7 +699,7 @@ List<XlsxSheet> buildReportSheets(
     [t('Debi', 'Flow'), u.flow(p.flow), u.flowSym],
     [t('Hat başı borusu', 'Starting pipe'), p.startSpec.label(t.isTr), ''],
     [t('Hat sonu borusu', 'Ending pipe'), r.endSpec.label(t.isTr), ''],
-    q(t('Toplam boru boyu', 'Total pipe length'), 'length', r.totalLen),
+    q(t('Toplam boru boyu', 'Total pipe length'), 'length', r.pipeLen),
     q(t('Düz boru kaybı', 'Pipe loss'), 'head', r.hMajor),
     q(t('Ekipman kaybı', 'Fitting loss'), 'head', r.hMinor),
     q(t('Toplam sürtünme kaybı', 'Total friction loss'), 'head', r.hLoss),
@@ -627,6 +729,7 @@ List<XlsxSheet> buildReportSheets(
       u.pressure(p.p2Bar),
       u.pressureSym
     ],
+    if (r.branched) [t('Kritik hat', 'Critical line'), lineLabel(t, r.critical), ''],
     if (p.notes.isNotEmpty) [t('Notlar', 'Notes'), p.notes, ''],
     <Object?>[],
     [pressureRefNote(s, isTr: t.isTr)],
@@ -653,11 +756,11 @@ List<XlsxSheet> buildReportSheets(
       '${t('Kayıp', 'Loss')} hf (${u.sym('head')})',
       t('Hız durumu', 'Velocity status'),
     ],
-    for (final (i, x) in pipeRows)
+    for (final (:no, :title, :sub, row: x, onPath: _) in rows.where((e) => e.row.el.type == 'pipe'))
       [
-        i + 1,
-        elTitle(t, x.el, u),
-        elSubtitle(t, x, u),
+        int.tryParse(no) ?? no,
+        title,
+        sub,
         u.v('length', x.len),
         u.v('diameter', x.dMm),
         u.v('velocity', x.v),
@@ -681,16 +784,16 @@ List<XlsxSheet> buildReportSheets(
       '${t('Kayıp', 'Loss')} hf (${u.sym('head')})',
       '${t('Toplam kayıp payı', 'Share of total loss')} (%)',
     ],
-    for (final (i, x) in fittingRows)
+    for (final (:no, :title, :sub, row: x, :onPath) in rows.where((e) => e.row.el.type != 'pipe'))
       [
-        i + 1,
-        elTitle(t, x.el, u),
-        elSubtitle(t, x, u),
+        int.tryParse(no) ?? no,
+        title,
+        sub,
         u.v('diameter', x.dMm),
         u.v('velocity', x.v),
         x.k,
         u.v('head', x.hf),
-        r.hLoss > 0 ? x.hf / r.hLoss * 100 : null,
+        onPath && r.hLoss > 0 ? x.hf / r.hLoss * 100 : null,
       ],
   ];
 
@@ -712,6 +815,7 @@ List<XlsxSheet> buildReportSheets(
 
   return [
     XlsxSheet(t('Özet', 'Summary'), rows: summary),
+    if (branches.isNotEmpty) XlsxSheet(t('Kollar', 'Branches'), rows: branches),
     XlsxSheet(t('Borular', 'Segments'), rows: segments),
     XlsxSheet(t('Ekipmanlar', 'Fittings'), rows: fittings),
     XlsxSheet(t('Hat profili', 'Line profile'), rows: profile),
@@ -767,6 +871,7 @@ List<ReportSection> frictionPdfSections(
   const blue = PdfColor.fromInt(0xFF2563EB);
   const slate = PdfColor.fromInt(0xFF64748B);
 
+  final branches = lineSummary(t, p, r, u);
   pw.Widget? profileChart;
   if (grade.length >= 2) {
     var lo = double.infinity, hi = -double.infinity;
@@ -846,7 +951,7 @@ List<ReportSection> frictionPdfSections(
               child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             k.sectionTitle(t('Sonuçlar', 'Results')),
             k.kvTable([
-              (t('Toplam boru boyu', 'Total pipe length'), u.nu(t, 'length', r.totalLen)),
+              (t('Toplam boru boyu', 'Total pipe length'), u.nu(t, 'length', r.pipeLen)),
               (t('Düz boru kaybı', 'Pipe loss'), u.nu(t, 'head', r.hMajor, 3)),
               (t('Ekipman kaybı', 'Fitting loss'), u.nu(t, 'head', r.hMinor, 3)),
               (t('Kot farkı', 'Elevation'), u.nu(t, 'elevation', r.hStatic)),
@@ -870,6 +975,23 @@ List<ReportSection> frictionPdfSections(
         id: 'f.iso',
         title: t('İzometri (ölçeksiz)', 'Isometric (not to scale)'),
         build: (k) => [k.imageBlock(isoPng, height: 250)],
+      ),
+    if (branches.isNotEmpty)
+      ReportSection(
+        id: 'f.lines',
+        title: t('Kollar', 'Branches'),
+        build: (k) => [
+          k.dataTable(
+            headers: [for (final h in branches.first) '$h'],
+            rows: [
+              for (final row in branches.skip(1))
+                [for (final c in row) c is num ? t.n(c.toDouble(), 2) : '$c'],
+            ],
+            numeric: const {2, 3, 4, 5, 6, 7},
+          ),
+          pw.SizedBox(height: 4),
+          line(criticalNote(t, r), size: 8, color: pdfGrey),
+        ],
       ),
     if (r.rows.isNotEmpty)
       ReportSection(
@@ -926,11 +1048,11 @@ List<ReportSection> frictionPdfSections(
         k.dataTable(
           headers: ['#', t('Eleman', 'Element'), t('Özellik', 'Spec'), 'D ${u.sym('diameter')}', 'v ${u.sym('velocity')}', 'Re', 'f', 'K', 'hf ${u.sym('head')}'],
           rows: [
-            for (final (i, x) in r.rows.indexed)
+            for (final (:no, :title, :sub, row: x, onPath: _) in breakdownRows(t, r, u))
               [
-                '${i + 1}',
-                elTitle(t, x.el, u),
-                elSubtitle(t, x, u),
+                no,
+                title,
+                sub,
                 u.n(t, 'diameter', x.dMm, 1),
                 u.n(t, 'velocity', x.v),
                 t.n(x.re, 0),
@@ -946,7 +1068,7 @@ List<ReportSection> frictionPdfSections(
     if (profileChart != null)
       ReportSection(
         id: 'f.profile',
-        title: '${t('Hat profili', 'Line profile')} · ${t('her', 'every')} ${u.trimU(t, 'length', st)}',
+        title: '${profileTitle(t, r)} · ${t('her', 'every')} ${u.trimU(t, 'length', st)}',
         build: (k) => [
           pw.Row(children: [
             legendKey(pdfNavy, t('Enerji çizgisi (EGL)', 'Energy grade line (EGL)')),
