@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-24)
 
 - Friction loss: a line can continue from both outlets of a tee; flow, loss and end pressure per branch, pump head for the critical end
 - Technical isometric view: dimensions, elevations, symbols, north arrow and item numbers
