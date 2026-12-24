@@ -110,6 +110,27 @@ void main() {
 
       final friction = sample('friction_booster');
       const FrictionView(show: 'v', stations: false, step: 10).store(friction);
+      // the technical isometric: a riser with a tee branch
+      final drawing = s.create(tr ? 'Kazan dairesi besleme' : 'Boiler room feed')
+        ..flow = 32
+        ..startSpec = PipeSpec('steel_sch40', 'DN80')
+        ..els = [
+          El('pipe', len: 6),
+          El('fit', fit: 'gate', pn: 'PN16'),
+          El('fit', fit: 'chk_swing', pn: 'PN16'),
+          El('pipe', len: 4),
+          El('elbow', kind: 'lr', to: '+z'),
+          El('pipe', len: 5),
+          El('tee', kind: 'run', to: '+y', spec: PipeSpec('steel_sch40', 'DN50'), draw: 9 / 3600, side: [
+            El('pipe', len: 7.5),
+            El('fit', fit: 'ball', pn: 'PN16'),
+            El('pipe', len: 2),
+          ]),
+          El('pipe', len: 3.2),
+          El('elbow', kind: 'lr', to: '+x'),
+          El('pipe', len: 12),
+        ];
+      const FrictionView(style: 'technical').store(drawing);
       final net = sample('net-grid');
       final pump = s.create(tr ? 'Soğutma suyu pompası' : 'Cooling water pump', module: 'pump', ext: {
         'pump': (PumpDoc()
@@ -128,7 +149,7 @@ void main() {
       Widget page(String module, [String? id]) => moduleById(module).page(id);
 
       Future<void> shot(String name, Size size, double dpr, Brightness b, Widget Function() home,
-          {Future<void> Function()? act}) async {
+          {Future<void> Function()? act, bool sheet = false}) async {
         if (only != null && !only.any(name.startsWith)) return;
         tester.view.physicalSize = size * dpr;
         tester.view.devicePixelRatio = dpr;
@@ -165,7 +186,14 @@ void main() {
           }
         }
         await tester.runAsync(() async {
-          final ro = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          // sheet: only the drawing sheet of the report (drawing, material list, title block)
+          final ro = sheet
+              ? tester.renderObject<RenderRepaintBoundary>(find
+                  .ancestor(
+                      of: find.byWidgetPredicate((w) => '${w.runtimeType}' == '_DrawingSheet'),
+                      matching: find.byType(RepaintBoundary))
+                  .first)
+              : key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
           final img = await ro.toImage(pixelRatio: dpr);
           final png = await img.toByteData(format: ui.ImageByteFormat.png);
           File('$dir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
@@ -211,6 +239,9 @@ void main() {
         }
         continue;
       }
+      // paper is white in both themes
+      await shot('drawing-desk-$lang-light', const Size(1180, 1100), 2, Brightness.light, () => ReportPage(drawing.id), sheet: true);
+      await shot('drawing-phone-$lang-light', const Size(390, 1400), 2, Brightness.light, () => ReportPage(drawing.id), sheet: true);
       for (final b in const [Brightness.light, Brightness.dark]) {
         final th = b == Brightness.dark ? 'dark' : 'light';
         for (final (name, home, act) in pages) {

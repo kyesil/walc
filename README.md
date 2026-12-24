@@ -18,7 +18,7 @@ Free, open-source fluid calculations for pipes, pumps, gas lines, channels and t
 
 | Module | Purpose |
 | --- | --- |
-| Friction loss | Build a line piece by piece: losses, velocities, pump head, 3D isometric drawing, advice that shows the real gain |
+| Friction loss | Build a line piece by piece: losses, velocities, pump head, tee branches, 3D or technical isometric drawing, material list, advice that shows the real gain |
 | Pipe network | Draw a network and solve it with EPANET 2.3.5: pumps, valves, tanks, 24-hour runs, INP import and export |
 | Pump | Duty point, NPSH, speed and impeller changes, series and parallel pumps, reading a curve from a picture |
 | Single pipe | Solves pressure drop, flow, diameter or length |

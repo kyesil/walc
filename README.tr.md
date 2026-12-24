@@ -18,7 +18,7 @@ Boru, pompa, gaz hattı, kanal ve tank için ücretsiz, açık kaynak akışkan 
 
 | Modül | Amacı |
 | --- | --- |
-| Sürtünme kaybı | Hattı parça parça kurun: kayıplar, hızlar, pompa basma yüksekliği, 3B izometrik çizim, gerçek kazancı gösteren öneriler |
+| Sürtünme kaybı | Hattı parça parça kurun: kayıplar, hızlar, pompa basma yüksekliği, te kolları, 3B veya teknik izometrik çizim, malzeme listesi, gerçek kazancı gösteren öneriler |
 | Boru ağı | Ağı çizin, EPANET 2.3.5 ile çözün: pompa, vana, tank, 24 saatlik simülasyon, INP içe ve dışa aktarma |
 | Pompa | Çalışma noktası, NPSH, devir ve çark değişimi, seri ve paralel pompalar, eğriyi resimden okuma |
 | Tek boru | Basınç kaybı, debi, çap veya uzunluğu bulur |

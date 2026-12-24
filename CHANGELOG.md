@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Friction loss: a line can continue from both outlets of a tee; flow, loss and end pressure per branch, pump head for the critical end
+- Technical isometric view: dimensions, elevations, symbols, north arrow and item numbers
+- Material list in the report, PDF and Excel
+- A second tap on the selected element in the drawing opens its editor
+- Placed elements can be changed in their editor: size and material of one pipe (reducers go in where neighbours differ), kind of a valve or other equipment, and type (elbow, tee, valve, check valve, equipment)
+- Notice when a change leaves an elbow or tee in line with the pipe
+- Narrow floating tab bar on phones and tablets
+
 ## 1.0.0 (not released yet)
 
 First public version.

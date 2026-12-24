@@ -13,7 +13,9 @@ import '../core/settings.dart';
 import 'common.dart';
 import 'friction_units.dart';
 import 'image_copy.dart';
+import 'iso_bom.dart';
 import 'iso_shapes.dart';
+import 'iso_tech.dart';
 import 'unit_field.dart' show settingsOf;
 
 class IsoSeg {
@@ -412,7 +414,10 @@ class _IsoViewState extends State<IsoView> {
     final w = widget;
     return LayoutBuilder(builder: (context, c) {
       final size = Size(c.maxWidth, c.maxHeight);
-      final layout = layoutIso(w.result, size, t, u: FrictionUnits(settingsOf(context), projectFlowUnit: w.flowUnit));
+      final units = FrictionUnits(settingsOf(context), projectFlowUnit: w.flowUnit);
+      final tech = w.view.technical;
+      // teknik çizimde ölçü ve notlar için kenarda daha çok yer kalır
+      final layout = layoutIso(w.result, size, t, u: units, pad: tech ? math.min(84, size.shortestSide * 0.2) : 44);
       final paint = RepaintBoundary(
         child: CustomPaint(
           size: size,
@@ -420,7 +425,9 @@ class _IsoViewState extends State<IsoView> {
               Theme.of(context).textTheme.labelSmall ?? const TextStyle(),
               w.onSelect == null ? 1 : _zoom,
               selectedSide: w.selectedSide,
-              openMarks: w.onSelect != null),
+              openMarks: w.onSelect != null,
+              units: units,
+              bom: tech ? buildBom(t, w.result, units) : Bom.empty),
         ),
       );
       final legend = w.legend && w.overlay.coloured
@@ -554,8 +561,13 @@ class _IsoPainter extends CustomPainter {
 
   /// Te'nin boş ağzında "+" (buradan devam edilebilir).
   final bool openMarks;
+  final FrictionUnits units;
+  final Bom bom;
   _IsoPainter(this.l, this.selectedId, this.cs, this.t, this.view, this.ov, this.highlight,
-      this.base, this.zoom, {this.selectedSide = false, this.openMarks = false});
+      this.base, this.zoom, {this.selectedSide = false, this.openMarks = false,
+      this.units = const FrictionUnits(null), this.bom = Bom.empty});
+
+  bool get _flat => view.schematic || view.technical;
 
   bool get _dark => cs.brightness == Brightness.dark;
 
@@ -581,6 +593,25 @@ class _IsoPainter extends CustomPainter {
     if (l.segs.isEmpty) return;
     final placed = <Rect>[];
     _glow(canvas);
+    if (view.technical) {
+      if (openMarks) {
+        // düzenleyicide köşelerdeki düğmelerin altına yazı konmaz
+        placed.add(const Rect.fromLTWH(0, 0, 104, 114));
+        placed.add(Rect.fromLTWH(size.width - 60, 0, 60, 60));
+        for (final (_, c) in _openAt()) {
+          placed.add(Rect.fromCircle(center: c, radius: 12));
+        }
+      }
+      TechIso(canvas, size, l, cs, base, t, units, bom, _ls, _valueColor, selectedId, placed).paint();
+      _stations(canvas, placed);
+      for (final (i, s) in l.segs.indexed) {
+        if (i < ov.labels.length && ov.labels[i] != null) {
+          _label(canvas, s, ov.labels[i]!, placed, above: false, swatch: _valueColor(i));
+        }
+      }
+      _openMarks(canvas);
+      return;
+    }
     if (view.schematic) {
       _schematic(canvas);
     } else {
@@ -612,7 +643,7 @@ class _IsoPainter extends CustomPainter {
       final w = _w(s.row.spec);
       final hl = Paint()
         ..color = (sel ? cs.secondary : cs.tertiary).withValues(alpha: sel ? 0.30 : 0.26)
-        ..strokeWidth = w + (view.schematic ? 18 : 22)
+        ..strokeWidth = w + (_flat ? 18 : 22)
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
       if ((s.a - s.b).distance < 1) {
@@ -865,7 +896,7 @@ class _IsoPainter extends CustomPainter {
       final d = s.b - s.a;
       var nn = d.distance < 1 ? const Offset(0, -1) : Offset(-d.dy, d.dx) / d.distance;
       if (nn.dy > 0) nn = -nn;
-      if (view.schematic) {
+      if (_flat) {
         canvas.drawLine(p - nn * 7, p + nn * 7,
             Paint()
               ..color = cs.onSurface
@@ -939,7 +970,7 @@ class _IsoPainter extends CustomPainter {
     final tp = _tp(text, 12.5 * _ls, cs.onSurfaceVariant);
     final sw = swatch == null ? 0.0 : 12 * _ls;
     final w = tp.width + sw;
-    final gap = view.schematic ? 12.0 : _w(s.row.spec) / 2 + 8;
+    final gap = _flat ? 12.0 : _w(s.row.spec) / 2 + 8;
     final c = s.mid + n * (gap + tp.height / 2) + Offset(n.dx * w / 2, 0);
     final rect = Rect.fromCenter(center: c, width: w + 6 * _ls, height: tp.height + 2 * _ls);
     if (placed.any((r) => r.overlaps(rect))) return;
@@ -952,13 +983,19 @@ class _IsoPainter extends CustomPainter {
     tp.paint(canvas, Offset(rect.left + 3 * _ls + sw, c.dy - tp.height / 2));
   }
 
-  void _openMarks(Canvas canvas) {
-    if (!openMarks) return;
+  /// Açık te çıkışlarındaki "+" işaretlerinin yerleri.
+  Iterable<(IsoSeg, Offset)> _openAt() sync* {
     for (final s in l.segs) {
       if (s.stub == null || s.row.qDraw > 0 && !(selectedSide && s.row.el.id == selectedId)) continue;
-      final sel = selectedSide && s.row.el.id == selectedId;
       final d = s.stub! - s.a;
-      final c = s.stub! + (d.distance < 1 ? Offset.zero : d / d.distance * 13);
+      yield (s, s.stub! + (d.distance < 1 ? Offset.zero : d / d.distance * 13));
+    }
+  }
+
+  void _openMarks(Canvas canvas) {
+    if (!openMarks) return;
+    for (final (s, c) in _openAt()) {
+      final sel = selectedSide && s.row.el.id == selectedId;
       canvas.drawCircle(c, 9, Paint()..color = sel ? cs.secondary : cs.surfaceContainerLowest);
       final line = Paint()
         ..color = sel ? cs.secondary : cs.outline

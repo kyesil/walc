@@ -227,14 +227,14 @@ void main() {
   });
 
   group('V3-FR-XLSX rapor çalışma kitabı', () {
-    test('dört sayfa: özet, borular, ekipmanlar, hat profili (TR/EN adları)', () {
+    test('beş sayfa: özet, borular, ekipmanlar, hat profili, malzeme listesi (TR/EN adları)', () {
       final p = _lossy();
       final r = calculate(p);
       final st = lossProfile(r, step: 10, p1Bar: p.p1Bar, pumpHead: pumpHeadFor(lineRoleOf(p), r));
       final tr = buildReportSheets(const T(true), AppSettings(), p, r, st);
       final en = buildReportSheets(const T(false), AppSettings(), p, r, st);
-      expect([for (final s in tr) s.name], ['Özet', 'Borular', 'Ekipmanlar', 'Hat profili']);
-      expect([for (final s in en) s.name], ['Summary', 'Segments', 'Fittings', 'Line profile']);
+      expect([for (final s in tr) s.name], ['Özet', 'Borular', 'Ekipmanlar', 'Hat profili', 'Malzeme listesi']);
+      expect([for (final s in en) s.name], ['Summary', 'Segments', 'Fittings', 'Line profile', 'Material list']);
       final pipes = r.rows.where((x) => x.el.type == 'pipe').length;
       final fits = r.rows.length - pipes;
       expect(en[1].rows.length, 1 + pipes);
@@ -294,7 +294,7 @@ void main() {
       final sheets = buildReportSheets(const T(true), AppSettings(), p, r, st);
       final bytes = buildXlsx(sheets);
       expect(bytes.sublist(0, 2), [0x50, 0x4B]); // "PK"
-      expect(xlsxSheetNames(sheets), ['Özet', 'Borular', 'Ekipmanlar', 'Hat profili']);
+      expect(xlsxSheetNames(sheets), ['Özet', 'Borular', 'Ekipmanlar', 'Hat profili', 'Malzeme listesi']);
       expect(bytes.length, greaterThan(2000));
     });
   });

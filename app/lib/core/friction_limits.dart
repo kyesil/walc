@@ -123,7 +123,8 @@ class FrictionView {
   /// Station spacing in m (1, 2, 5, 10, 25, 50).
   final double step;
 
-  /// `3d` (illustrated) or `schematic` (lightweight symbols).
+  /// `3d` (illustrated), `schematic` (lightweight symbols) or `technical`
+  /// (single-line fabrication isometric with dimensions and item numbers).
   final String style;
 
   const FrictionView(
@@ -132,7 +133,10 @@ class FrictionView {
   static const steps = <double>[1, 2, 5, 10, 25, 50];
   static const shows = <String>['none', 'v', 'unit', 'p'];
 
+  static const styles = <String>['3d', 'schematic', 'technical'];
+
   bool get schematic => style == 'schematic';
+  bool get technical => style == 'technical';
 
   factory FrictionView.of(Project p) {
     final v = p.ext['friction'];
@@ -143,7 +147,7 @@ class FrictionView {
       show: shows.contains(show) ? show : 'none',
       stations: v['stations'] as bool? ?? false,
       step: steps.contains(step) ? step : 5,
-      style: v['style'] == 'schematic' ? 'schematic' : '3d',
+      style: styles.contains(v['style']) ? v['style'] as String : '3d',
     );
   }
 

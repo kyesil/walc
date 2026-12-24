@@ -6,14 +6,14 @@ const TEXT = {
     title: 'Walculator: pipe pressure drop and pump head calculator',
     description: 'Calculate pipe friction loss, required pump head and pump duty points, and solve water networks with EPANET 2.3.5. Free, open source, in your browser.',
     alt: 'Walculator with a pipe line in 3D and its required pump head',
-    features: ['Pipe friction loss', 'Water networks with EPANET 2.3.5', 'Pump head and duty point', 'Single pipe: pressure drop, flow, diameter or length', 'Gas line', 'Open channels and tanks', 'Unit converter', 'PDF, Excel and CSV reports'],
+    features: ['Pipe friction loss with tee branches', 'Technical piping isometric with a material list', 'Water networks with EPANET 2.3.5', 'Pump head and duty point', 'Single pipe: pressure drop, flow, diameter or length', 'Gas line', 'Open channels and tanks', 'Unit converter', 'PDF, Excel and CSV reports'],
   },
   tr: {
     url: `${ROOT}tr/`, locale: 'tr_TR', share: 'share-tr.jpg',
     title: 'Walculator: boru basınç kaybı hesaplama ve pompa hesabı',
     description: 'Boru basınç kaybını, pompa basma yüksekliğini ve çalışma noktasını hesaplayın, su şebekelerini EPANET 2.3.5 ile çözün. Ücretsiz, açık kaynak, tarayıcıda.',
     alt: 'Walculator: üç boyutlu boru hattı ve gereken pompa basma yüksekliği',
-    features: ['Boru sürtünme kaybı', 'EPANET 2.3.5 ile su şebekesi', 'Pompa basma yüksekliği ve çalışma noktası', 'Tek boru: basınç kaybı, debi, çap veya uzunluk', 'Gaz hattı', 'Açık kanal ve tank', 'Birim çevirici', 'PDF, Excel ve CSV raporlar'],
+    features: ['Te kollarıyla boru sürtünme kaybı', 'Malzeme listeli teknik boru izometrisi', 'EPANET 2.3.5 ile su şebekesi', 'Pompa basma yüksekliği ve çalışma noktası', 'Tek boru: basınç kaybı, debi, çap veya uzunluk', 'Gaz hattı', 'Açık kanal ve tank', 'Birim çevirici', 'PDF, Excel ve CSV raporlar'],
   },
 };
 
@@ -77,7 +77,6 @@ ${lang === 'en' ? toTurkish : ''}<meta name="viewport" content="width=device-wid
 <link rel="stylesheet" href="/assets/layout/layout.css">
 <link rel="stylesheet" href="/assets/icons/icon.css">
 <link rel="stylesheet" href="/assets/ui/base.css">
-<link rel="stylesheet" href="/assets/ui/code/fragment.css">
 <style>
 .nav__logo .walc-logo { width: 150px; height: 30px; flex: none; }
 @media (max-width: 480px) { .nav__logo .walc-logo { width: 115px; height: 23px; } }

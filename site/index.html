@@ -38,7 +38,6 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
 <link rel="stylesheet" href="/assets/layout/layout.css">
 <link rel="stylesheet" href="/assets/icons/icon.css">
 <link rel="stylesheet" href="/assets/ui/base.css">
-<link rel="stylesheet" href="/assets/ui/code/fragment.css">
 <style>
 .nav__logo .walc-logo { width: 150px; height: 30px; flex: none; }
 @media (max-width: 480px) { .nav__logo .walc-logo { width: 115px; height: 23px; } }
@@ -76,7 +75,7 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
 <link rel="modulepreload" href="/assets/moments/word-highlight/moment.js">
 <link rel="modulepreload" href="/assets/moments/iris-opens/moment.js">
 <link rel="stylesheet" href="/assets/demo/page.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://walc.yesil.dev/#website","url":"https://walc.yesil.dev/","name":"Walculator","inLanguage":["en","tr"]},{"@type":"WebPage","@id":"https://walc.yesil.dev/#webpage","url":"https://walc.yesil.dev/","name":"Walculator: pipe pressure drop and pump head calculator","description":"Calculate pipe friction loss, required pump head and pump duty points, and solve water networks with EPANET 2.3.5. Free, open source, in your browser.","inLanguage":"en","isPartOf":{"@id":"https://walc.yesil.dev/#website"},"mainEntity":{"@id":"https://walc.yesil.dev/#software"}},{"@type":"SoftwareApplication","@id":"https://walc.yesil.dev/#software","name":"Walculator","url":"https://walc.yesil.dev/","description":"Calculate pipe friction loss, required pump head and pump duty points, and solve water networks with EPANET 2.3.5. Free, open source, in your browser.","applicationCategory":"UtilitiesApplication","operatingSystem":"Web browser, iOS, iPadOS, Android","inLanguage":["en","tr"],"isAccessibleForFree":true,"license":"https://www.gnu.org/licenses/gpl-3.0.html","featureList":["Pipe friction loss","Water networks with EPANET 2.3.5","Pump head and duty point","Single pipe: pressure drop, flow, diameter or length","Gas line","Open channels and tanks","Unit converter","PDF, Excel and CSV reports"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","url":"https://walc.yesil.dev/app/"},"sameAs":["https://apps.apple.com/app/walculator/id6849903152","https://play.google.com/store/apps/details?id=dev.yesil.walc"],"installUrl":["https://apps.apple.com/app/walculator/id6849903152","https://play.google.com/store/apps/details?id=dev.yesil.walc"],"author":{"@type":"Organization","name":"yesil.dev","url":"https://yesil.dev"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://walc.yesil.dev/#website","url":"https://walc.yesil.dev/","name":"Walculator","inLanguage":["en","tr"]},{"@type":"WebPage","@id":"https://walc.yesil.dev/#webpage","url":"https://walc.yesil.dev/","name":"Walculator: pipe pressure drop and pump head calculator","description":"Calculate pipe friction loss, required pump head and pump duty points, and solve water networks with EPANET 2.3.5. Free, open source, in your browser.","inLanguage":"en","isPartOf":{"@id":"https://walc.yesil.dev/#website"},"mainEntity":{"@id":"https://walc.yesil.dev/#software"}},{"@type":"SoftwareApplication","@id":"https://walc.yesil.dev/#software","name":"Walculator","url":"https://walc.yesil.dev/","description":"Calculate pipe friction loss, required pump head and pump duty points, and solve water networks with EPANET 2.3.5. Free, open source, in your browser.","applicationCategory":"UtilitiesApplication","operatingSystem":"Web browser, iOS, iPadOS, Android","inLanguage":["en","tr"],"isAccessibleForFree":true,"license":"https://www.gnu.org/licenses/gpl-3.0.html","featureList":["Pipe friction loss with tee branches","Technical piping isometric with a material list","Water networks with EPANET 2.3.5","Pump head and duty point","Single pipe: pressure drop, flow, diameter or length","Gas line","Open channels and tanks","Unit converter","PDF, Excel and CSV reports"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","url":"https://walc.yesil.dev/app/"},"sameAs":["https://apps.apple.com/app/walculator/id6849903152","https://play.google.com/store/apps/details?id=dev.yesil.walc"],"installUrl":["https://apps.apple.com/app/walculator/id6849903152","https://play.google.com/store/apps/details?id=dev.yesil.walc"],"author":{"@type":"Organization","name":"yesil.dev","url":"https://yesil.dev"}}]}</script>
 </head>
 <body>
 <!-- type: software. The palette is the product's own navy on cool white, the colours of its app.
@@ -173,7 +172,11 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
             </picture></div>
         </div>
       </div>
-      <div class="span-3 start-10 hero__cta"><a class="btn btn--primary" href="/app/"><span>Open the app</span></a><p class="hero__stores"><span>Also on </span><a class="link" href="https://apps.apple.com/app/walculator/id6849903152" rel="noopener">App Store</a><span> and </span><a class="link" href="https://play.google.com/store/apps/details?id=dev.yesil.walc" rel="noopener">Google Play</a></p></div>
+      <div class="span-3 start-10 hero__cta"><div class="badges">
+        <a class="badge" href="/app/"><img src="/favicon.svg" width="28" height="28" alt=""><span class="badge__t"><span class="badge__s">Open in the browser</span> <span class="badge__n">Web app</span></span></a>
+        <a class="badge" href="https://apps.apple.com/app/walculator/id6849903152" rel="noopener"><svg viewBox="0.633 -0.481 21.623 25.012" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span class="badge__t"><span class="badge__s">Download on the</span> <span class="badge__n">App Store</span></span></a>
+        <a class="badge" href="https://play.google.com/store/apps/details?id=dev.yesil.walc" rel="noopener"><svg viewBox="0 0 256 283" aria-hidden="true"><path fill="#EA4335" d="M119.553141,134.916362 L1.0599006,259.060547 C3.75619448,268.616998 10.7182836,276.3906 19.9208658,280.119977 C29.1234481,283.849353 39.5331235,283.115716 48.121672,278.132484 L181.448642,202.197919 L119.553141,134.916362 Z"/><path fill="#FBBC04" d="M239.370822,113.813616 L181.71353,80.7909097 L116.815965,137.741834 L181.978418,202.021326 L239.19423,169.351804 C249.525723,163.942452 256,153.24465 256,141.58271 C256,129.92077 249.525723,119.222968 239.19423,113.813616 L239.370822,113.813616 Z"/><path fill="#4285F4" d="M1.0599006,23.4868015 C0.343633396,26.134699 -0.0127538816,28.8670014 -9.94374397e-15,31.6100341 L-9.94374397e-15,250.937314 C0.00751268399,253.679042 0.363556675,256.408712 1.0599006,259.060547 L123.614758,138.095018 L1.0599006,23.4868015 Z"/><path fill="#34A853" d="M120.436101,141.273674 L181.71353,80.7909097 L48.5631521,4.50316009 C43.5539929,1.56944036 37.8568091,0.0156629668 32.0517989,0 C17.6444261,-0.0284873284 4.97836875,9.53420553 1.0599006,23.3985055 L120.436101,141.273674 Z"/></svg><span class="badge__t"><span class="badge__s">Get it on</span> <span class="badge__n">Google Play</span></span></a>
+      </div></div>
     </div></div>
   </section>
 
@@ -309,7 +312,7 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
         <button class="tab" type="button" role="tab" id="tab-channel" aria-controls="panel-channel" aria-selected="false" tabindex="-1">Channel, tank</button>
       </div>
       <div class="fill mod" role="tabpanel" id="panel-friction" aria-labelledby="tab-friction">
-        <p class="t-lead">Build a line piece by piece. The app draws it in 3D, adds up pipe and fitting losses, and lists changes with the head each one saves. Screen, drawing and report use the units you set.</p>
+        <p class="t-lead">Build a line piece by piece. The app draws it in 3D, adds up pipe and fitting losses, and lists changes with the head each one saves. A tee can continue from both outlets, and each end gets its own flow and pressure.</p>
         <div class="mod__shot">
           <picture>
             <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="/assets/screens/friction-phone-en-dark.webp" width="390" height="720">
@@ -377,6 +380,29 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
     </div>
   </section>
 
+  <section class="section" id="drawing" style="--hm: 2" aria-labelledby="drawing-h">
+    <div class="wrap grid grid--top">
+      <div class="span-4">
+        <div class="section-head">
+          <h2 id="drawing-h">Isometric drawing with a material list</h2>
+          <p>Set the drawing view to Technical and the line you calculated becomes a single-line isometric.</p>
+        </div>
+        <ul class="rows">
+          <li><span class="rows__name">On the drawing</span><p>Pipe lengths, part symbols and a north arrow. Elevation, flow and size at each end.</p></li>
+          <li><span class="rows__name">In the list</span><p>Total pipe length and part counts by size, under the numbers used on the drawing. Flanges, bolts and gaskets are not counted.</p></li>
+          <li><span class="rows__name">To hand over</span><p>A PNG sheet with a title block, or a section of the PDF report. The list also goes to Excel. The drawing is not to scale.</p></li>
+          <li><span class="rows__name">Where</span><p>In the browser now. The phone apps get it with their next update.</p></li>
+        </ul>
+      </div>
+      <div class="span-8 start-5 sheet">
+        <picture>
+          <source media="(max-width: 639px)" srcset="/assets/screens/drawing-phone-en-light.webp" width="740" height="2130">
+          <img src="/assets/screens/drawing-desk-en-light.webp" width="1300" height="1436" alt="A technical isometric of a pipe line with a tee branch, its dimensions, numbered material list and title block" loading="lazy">
+        </picture>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="tools" style="--hm: 2" aria-labelledby="tools-h">
     <div class="wrap">
       <div class="section-head">
@@ -386,7 +412,7 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
       <div class="grid tools">
         <article class="card span-4">
           <h3 class="t-card">PDF, Excel and CSV reports</h3>
-          <p>Inputs, results, drawing and suggestions, with your company logo.</p>
+          <p>Inputs, results, drawing, material list and suggestions, with your company logo.</p>
           <div class="panel"><div class="crop" style="width:520px"><picture>
               <source media="(prefers-color-scheme: dark)" srcset="/assets/screens/card-report-en-light.webp">
               <img src="/assets/screens/card-report-en-light.webp" width="520" height="460" alt="A report page with the 3D drawing and the suggestions" loading="lazy">
@@ -541,7 +567,7 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
     </div>
   </section>
 
-  <section class="section" id="source" style="--hm: 2" aria-labelledby="source-h">
+  <section class="section" id="source" aria-labelledby="source-h">
     <div class="wrap grid grid--top">
       <div class="span-5">
         <div class="section-head">
@@ -550,37 +576,13 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
         </div>
         <div class="btn-row">
           <a class="btn btn--primary" href="/donate?from=site">Support the project</a>
-          <a class="btn btn--secondary" href="https://github.com/kyesil/walc">See the source</a>
+          <a class="badge" href="https://github.com/kyesil/walc" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg><span class="badge__t"><span class="badge__s">Source code on</span> <span class="badge__n">GitHub</span></span></a>
         </div>
         <p class="src__report"><a class="link" href="https://github.com/kyesil/walc/issues">Report a problem on GitHub</a></p>
       </div>
       <div class="span-7 start-6 src">
-        <div class="ui ui-panel ui-code" role="img" aria-label="The friction factor function from the source code of the app">
-          <div class="ui-code__tabs"><span class="ui-code__tab is-on">hydraulics.dart</span></div>
-          <pre class="ui-code__pre"><code><span class="ui-code__ln" data-n="18"><span class="k">double</span> <span class="f">frictionFactor</span>(<span class="k">double</span> re, <span class="k">double</span> relRough) {</span>
-<span class="ui-code__ln" data-n="19">  <span class="k">if</span> (re &lt;= <span class="n">0</span>) <span class="k">return</span> <span class="n">0</span>;</span>
-<span class="ui-code__ln" data-n="20">  <span class="k">double</span> <span class="f">turb</span>(<span class="k">double</span> r) {</span>
-<span class="ui-code__ln" data-n="21">    <span class="k">var</span> f = <span class="n">0.25</span> / math.pow(<span class="f">_log10</span>(relRough / <span class="n">3.7</span> + <span class="n">5.74</span> / math.pow(r, <span class="n">0.9</span>)), <span class="n">2</span>);</span>
-<span class="ui-code__ln" data-n="22">    <span class="k">for</span> (<span class="k">var</span> i = <span class="n">0</span>; i &lt; <span class="n">40</span>; i++) {</span>
-<span class="ui-code__ln" data-n="23">      <span class="k">final</span> nf = <span class="n">1</span> /</span>
-<span class="ui-code__ln" data-n="24">          math.pow(-<span class="n">2</span> * <span class="f">_log10</span>(relRough / <span class="n">3.7</span> + <span class="n">2.51</span> / (r * math.sqrt(f))), <span class="n">2</span>);</span>
-<span class="ui-code__ln" data-n="25">      <span class="k">final</span> done = (nf - f).abs() &lt; <span class="n">1e-12</span>;</span>
-<span class="ui-code__ln" data-n="26">      f = nf.toDouble();</span>
-<span class="ui-code__ln" data-n="27">      <span class="k">if</span> (done) <span class="k">break</span>;</span>
-<span class="ui-code__ln" data-n="28">    }</span>
-<span class="ui-code__ln" data-n="29">    <span class="k">return</span> f.toDouble();</span>
-<span class="ui-code__ln" data-n="30">  }</span>
-<span class="ui-code__ln" data-n="31"> </span>
-<span class="ui-code__ln" data-n="32">  <span class="k">if</span> (re &lt; <span class="n">2000</span>) <span class="k">return</span> <span class="n">64</span> / re;</span>
-<span class="ui-code__ln" data-n="33">  <span class="k">if</span> (re &lt; <span class="n">4000</span>) {</span>
-<span class="ui-code__ln" data-n="34">    <span class="k">const</span> fl = <span class="n">64</span> / <span class="n">2000</span>;</span>
-<span class="ui-code__ln" data-n="35">    <span class="k">return</span> fl + (<span class="f">turb</span>(<span class="n">4000</span>) - fl) * (re - <span class="n">2000</span>) / <span class="n">2000</span>;</span>
-<span class="ui-code__ln" data-n="36">  }</span>
-<span class="ui-code__ln" data-n="37">  <span class="k">return</span> <span class="f">turb</span>(re);</span>
-<span class="ui-code__ln" data-n="38">}</span></code></pre>
-        </div>
         <ul class="rows">
-          <li><span class="rows__name">Where it runs</span><span class="rows__value">Browser, iPhone, iPad, Android</span><p><a class="link" href="https://apps.apple.com/app/walculator/id6849903152" rel="noopener">App Store</a><span> for iPhone and iPad, </span><a class="link" href="https://play.google.com/store/apps/details?id=dev.yesil.walc" rel="noopener">Google Play</a><span> for Android phones and tablets.</span></p></li>
+          <li><span class="rows__name">Where it runs</span><span class="rows__value">Browser, iPhone, iPad, Android</span><p>App Store for iPhone and iPad, Google Play for Android phones and tablets.</p></li>
           <li><span class="rows__name">Offline</span><span class="rows__value">Yes, once installed</span></li>
           <li><span class="rows__name">Your data</span><span class="rows__value">On your device</span><p>No ads and no trackers. An account is optional, for sharing projects with a team.</p></li>
         </ul>
@@ -597,7 +599,8 @@ if(/^tr/i.test(q||s||navigator.language||'en'))location.replace('/tr/'+location.
         <p>It runs in the browser and on phones, free, with no account.</p>
       </div>
       <a class="btn btn--primary btn--xl btn--wide" href="/app/"><span>Open the app</span><svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-      <div class="btn-row closing__stores"><a class="btn btn--secondary" href="https://apps.apple.com/app/walculator/id6849903152" rel="noopener">Download on the App Store</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=dev.yesil.walc" rel="noopener">Get it on Google Play</a></div>
+      <div class="badges closing__stores"><a class="badge" href="https://apps.apple.com/app/walculator/id6849903152" rel="noopener"><svg viewBox="0.633 -0.481 21.623 25.012" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span class="badge__t"><span class="badge__s">Download on the</span> <span class="badge__n">App Store</span></span></a>
+        <a class="badge" href="https://play.google.com/store/apps/details?id=dev.yesil.walc" rel="noopener"><svg viewBox="0 0 256 283" aria-hidden="true"><path fill="#EA4335" d="M119.553141,134.916362 L1.0599006,259.060547 C3.75619448,268.616998 10.7182836,276.3906 19.9208658,280.119977 C29.1234481,283.849353 39.5331235,283.115716 48.121672,278.132484 L181.448642,202.197919 L119.553141,134.916362 Z"/><path fill="#FBBC04" d="M239.370822,113.813616 L181.71353,80.7909097 L116.815965,137.741834 L181.978418,202.021326 L239.19423,169.351804 C249.525723,163.942452 256,153.24465 256,141.58271 C256,129.92077 249.525723,119.222968 239.19423,113.813616 L239.370822,113.813616 Z"/><path fill="#4285F4" d="M1.0599006,23.4868015 C0.343633396,26.134699 -0.0127538816,28.8670014 -9.94374397e-15,31.6100341 L-9.94374397e-15,250.937314 C0.00751268399,253.679042 0.363556675,256.408712 1.0599006,259.060547 L123.614758,138.095018 L1.0599006,23.4868015 Z"/><path fill="#34A853" d="M120.436101,141.273674 L181.71353,80.7909097 L48.5631521,4.50316009 C43.5539929,1.56944036 37.8568091,0.0156629668 32.0517989,0 C17.6444261,-0.0284873284 4.97836875,9.53420553 1.0599006,23.3985055 L120.436101,141.273674 Z"/></svg><span class="badge__t"><span class="badge__s">Get it on</span> <span class="badge__n">Google Play</span></span></a></div>
     </div>
     <div class="closing__links">
       <div class="grid">

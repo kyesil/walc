@@ -10,6 +10,7 @@ import '../../ui/common.dart';
 import '../../ui/export.dart';
 import '../../ui/image_copy.dart';
 import '../../ui/module_scaffold.dart';
+import '../../ui/pill_nav.dart';
 import '../../ui/unit_field.dart';
 import '../../ui/xlsx_kit.dart';
 import '../channel/channel_painters.dart' show waterColor;
@@ -202,23 +203,14 @@ class _TankPageState extends State<TankPage> {
           ],
         ),
       ],
-      bottom: NavigationBar(
-        selectedIndex: const ['volume', 'drain', 'thermal'].indexOf(s.tab),
-        onDestinationSelected: (i) =>
+      bottom: PillNav(
+        index: const ['volume', 'drain', 'thermal'].indexOf(s.tab),
+        onTap: (i) =>
             _ch(() => s.tab = const ['volume', 'drain', 'thermal'][i]),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.propane_tank_outlined),
-            label: t('Hacim', 'Volume'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.hourglass_bottom),
-            label: t('Boşalma', 'Draining'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.thermostat),
-            label: t('Isıl genleşme', 'Thermal'),
-          ),
+        items: [
+          (icon: Icons.propane_tank_outlined, selected: null, label: t('Hacim', 'Volume')),
+          (icon: Icons.hourglass_bottom, selected: null, label: t('Boşalma', 'Draining')),
+          (icon: Icons.thermostat, selected: null, label: t('Isıl genleşme', 'Thermal')),
         ],
       ),
       inputs: inputs,

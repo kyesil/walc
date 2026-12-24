@@ -13,18 +13,30 @@
 .hp-result { left: 8%; top: 80%; width: 42%; }
 .ly-collage .hp-result > picture > img { height: auto; }
 .hp-result picture { height: auto; }
-/* one size of main button on the page, the close's apart */
-.hero--triptych .hero__cta .btn { height: 48px; font-size: var(--t-body); }
-/* the store links: one quiet line under the main button */
-.hero--triptych .hero__cta { flex-direction: column; align-items: flex-end; gap: var(--s-3); }
-.hero__stores { margin: 0; font: 400 var(--t-small)/1.5 var(--font-text); color: var(--muted); text-align: right; }
-.closing__stores { margin-top: calc(var(--s-3) * -1); }
-.hero__stores a { white-space: nowrap; }
-@media (max-width: 1279px) {
-  .hero--triptych .hero__cta { align-items: flex-start; }
-  .hero__stores { text-align: left; }
+/* link badges: web app, the two stores, GitHub. Dark in both themes, as the store marks expect */
+.badges { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.badge {
+  display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 18px 0 14px; box-sizing: border-box;
+  border: 1px solid #a6a6a6; border-radius: 10px; background: #000; color: #fff; text-decoration: none; white-space: nowrap;
+  transition: background-color .18s, transform .18s;
 }
-@media (max-width: 639px) { .hero--triptych .hero__cta { align-items: stretch; } }
+.badge:hover { background: #2a2f38; }
+.badge:active { transform: scale(.98); }
+.badge > :is(svg, img) { width: 28px; height: 28px; flex: none; }
+.badge > img { border-radius: 6px; }
+.badge__t { display: grid; gap: 3px; text-align: left; }
+.badge__s { font: 400 12px/1 var(--font-text); }
+.badge__n { font: 600 19px/1.05 var(--font-text); letter-spacing: -0.01em; }
+.hero__cta .badges { flex-direction: column; align-items: stretch; width: 216px; }
+.closing__stores { margin-top: calc(var(--s-3) * -1); }
+@media (min-width: 640px) and (max-width: 1023px) { .hero__cta .badges { flex-direction: row; width: auto; } }
+@media (max-width: 639px) {
+  .hero__cta .badges, .closing__stores { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .hero__cta .badge:first-child { grid-column: 1 / -1; justify-content: center; }
+  .badges .badge { padding-inline: 12px 8px; gap: 10px; min-width: 0; }
+  .badges .badge__n { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .badge { transition: none; } }
 @media (max-width: 639px) {
   .hp-main { width: 68%; height: 66%; }
   .hp-phone { left: 54%; top: 3%; width: 44%; }
@@ -153,6 +165,13 @@
 
 /* ---------------------------------------------------------------- tools */
 .tools .panel { --p-h: 340px; }
+/* the drawing sheet: white paper in both themes, whole */
+.sheet { min-width: 0; }
+/* a low window: the section grows past its screen instead of running into the next one */
+@media (min-width: 1024px) { main > #drawing.section { height: auto; min-height: 100vh; min-height: 100svh; } #drawing .rows > li { padding-block: 10px; } }
+.sheet img { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100vh - 192px); margin-inline: auto; background: #fff; }
+@media (min-width: 1024px) { .sheet img { margin-inline: auto 0; } }
+@media (max-width: 1023px) { .sheet { margin-top: var(--s-5); } .sheet img { max-height: none; } }
 .crop { position: absolute; left: 24px; top: 24px; max-width: none; overflow: hidden; border-radius: var(--r-sm) 0 0 0; box-shadow: 0 8px 28px -12px rgb(10 20 40 / .35); }
 .crop img { width: 100%; max-width: none; }
 @media (max-width: 639px) { .tools .panel { --p-h: 290px; } }
@@ -190,6 +209,8 @@
 #checks .rows > li { padding-block: 11px; }
 
 /* ---------------------------------------------------------------- source */
+/* two short columns: the section is as tall as what it holds */
+main > #source.section { height: auto; min-height: 0; padding-bottom: var(--s-9); }
 .src .rows > li { padding-block: 10px; }
 @media (max-width: 639px) {
   .src .rows > li { padding-block: 26px; }
@@ -198,8 +219,6 @@
 @media (max-width: 359px) { #modules { --hm: 2; } }
 @media (prefers-color-scheme: dark) { html[data-buttons="tonal"] .btn--secondary { background: color-mix(in oklab, var(--ink) 22%, var(--bg)); } }
 .src { display: grid; gap: var(--s-4); min-width: 0; }
-.src .ui-code { width: 100%; }
-@media (max-width: 1279px) { .src .ui-code__ln { white-space: pre-wrap; overflow-wrap: anywhere; } }
 .src__report { margin-top: var(--s-5); }
 @media (max-width: 1023px) { .src { margin-top: var(--s-5); } }
 .nav__link[aria-current="true"] { color: var(--accent); text-decoration: underline 2px; text-underline-offset: 8px; }
@@ -217,13 +236,11 @@
 @media (min-width: 640px) and (max-width: 1023px) {
   .tools .panel { --p-h: 420px; }
   .hero--triptych .hero__cta { justify-content: flex-start; }
-  .hero--triptych .hero__cta .btn { width: auto; }
   .demo__view { padding: var(--s-5) var(--s-6); }
   .demo .nw { max-height: 244px; }
   .demo .nw text { font-size: 18px; }
   .demo .nw .nw-p { font-size: 22px; }
   .demo__form { gap: var(--s-4) var(--gutter); }
-  .src .ui-code__pre { line-height: 16px; padding-block: 6px; }
   .src .rows > li { padding-block: 8px; }
   #checks .rows > li { padding-block: 7px; }
   #source .btn-row { display: inline-flex; }

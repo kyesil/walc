@@ -473,12 +473,21 @@ class IsoViewOptions extends StatelessWidget {
       SegmentedButton<String>(
         showSelectedIcon: false,
         segments: [
-          ButtonSegment(value: '3d', label: Text(t('3B görsel', '3D illustrated')), icon: const Icon(Icons.view_in_ar_outlined)),
-          ButtonSegment(value: 'schematic', label: Text(t('Şematik', 'Schematic')), icon: const Icon(Icons.polyline_outlined)),
+          ButtonSegment(value: '3d', label: Text(t('3B görsel', '3D illustrated'))),
+          ButtonSegment(value: 'schematic', label: Text(t('Şematik', 'Schematic'))),
+          ButtonSegment(value: 'technical', label: Text(t('Teknik', 'Technical'))),
         ],
         selected: {v.style},
         onSelectionChanged: (s) => onChanged(v.copyWith(style: s.first)),
       ),
+      if (v.technical)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+              t('Tek çizgi boru, ölçüler, kotlar ve malzeme numaraları. Kuzey, Y+ yönüdür.',
+                  'Single-line pipe with dimensions, elevations and item numbers. North is the Y+ direction.'),
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+        ),
       const SizedBox(height: 8),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -543,6 +552,7 @@ class IsoViewButton extends StatelessWidget {
       if (view.show != 'none') showLabel(t, view.show),
       if (view.stations) FrictionUnits(settingsOf(context)).trimU(t, 'length', view.step),
       if (view.schematic) t('Şematik', 'Schematic'),
+      if (view.technical) t('Teknik', 'Technical'),
     ];
     return Semantics(
       button: true,

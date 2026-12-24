@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +9,7 @@ import '../modules/registry.dart';
 import 'common.dart';
 import 'module_scaffold.dart';
 import 'logo.dart';
+import 'pill_nav.dart';
 import 'project_widgets.dart';
 import 'sheets.dart';
 import 'routes.dart';
@@ -208,7 +211,6 @@ class _HomePageState extends State<HomePage> {
 
     return LayoutBuilder(builder: (context, c) {
       final wide = sizeClassOf(c.maxWidth) == SizeClass.wide;
-      final showProjects = wide || _tab == 0;
       return Scaffold(
         appBar: AppBar(
           title: const WalcLogo(height: 34),
@@ -241,7 +243,8 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(width: 4),
           ],
         ),
-        floatingActionButton: showProjects && store.canCreate
+        extendBody: !wide, // içerik yüzen sekme çubuğunun altından kayar
+        floatingActionButton: wide && store.canCreate
             ? FloatingActionButton.extended(
                 onPressed: () => showModulePicker(context),
                 icon: const Icon(Icons.add),
@@ -249,21 +252,23 @@ class _HomePageState extends State<HomePage> {
             : null,
         bottomNavigationBar: wide
             ? null
-            : NavigationBar(
-                selectedIndex: _tab,
-                onDestinationSelected: (i) => setState(() => _tab = i),
-                destinations: [
-                  NavigationDestination(
-                      icon: const Icon(Icons.folder_outlined),
-                      selectedIcon: const Icon(Icons.folder),
-                      label: t('Projeler', 'Projects')),
-                  NavigationDestination(
-                      icon: const Icon(Icons.handyman_outlined),
-                      selectedIcon: const Icon(Icons.handyman),
-                      label: t('Araçlar', 'Tools')),
+            : PillNav(
+                index: _tab,
+                onTap: (i) => setState(() => _tab = i),
+                items: [
+                  (icon: Icons.folder_outlined, selected: Icons.folder, label: t('Projeler', 'Projects')),
+                  (icon: Icons.handyman_outlined, selected: Icons.handyman, label: t('Araçlar', 'Tools')),
                 ],
+                action: store.canCreate
+                    ? (
+                        icon: Icons.add,
+                        label: t('Yeni hesap', 'New calculation'),
+                        onTap: () => showModulePicker(context)
+                      )
+                    : null,
               ),
         body: SafeArea(
+          bottom: wide,
           child: wide
               ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const SizedBox(width: 320, child: _ToolsPanel(compact: true)),
@@ -371,7 +376,7 @@ class _HomePageState extends State<HomePage> {
             : LayoutBuilder(builder: (context, c) {
                 final cols = (c.maxWidth / 380).floor().clamp(1, 4);
                 return GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, math.max(96, MediaQuery.paddingOf(context).bottom + 24)),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 128),
                   itemCount: projects.length,
@@ -410,7 +415,7 @@ class _ToolsPanel extends StatelessWidget {
     Widget head(String s) =>
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: SectionTitle(s));
 
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+    return ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24), children: [
       if (compact && store.canCreate) ...[
         head(t('Yeni hesap', 'New calculation')),
         for (final m in _byRecent(projectModules, store.recentModules))
@@ -498,7 +503,7 @@ class _EmptyHome extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 24, 16, 96), children: [
+        child: ListView(padding: EdgeInsets.fromLTRB(16, 24, 16, math.max(96, MediaQuery.paddingOf(context).bottom + 24)), children: [
           Text(t('Henüz hesap yok', 'No calculations yet'),
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),

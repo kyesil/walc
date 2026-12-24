@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/catalog.dart';
+import '../core/edit_ops.dart';
 import '../core/fitting_snapshot.dart';
 import '../core/friction_limits.dart';
 import '../core/hydraulics.dart';
@@ -19,7 +20,8 @@ import 'friction_widgets.dart';
 import 'iso_shapes.dart';
 import 'unit_field.dart' show settingsOf;
 
-typedef ElAction = ({String action, El el});
+/// [pipe]: düzenlenen borunun yeni çapı/malzemesi (değişmediyse null).
+typedef ElAction = ({String action, El el, PipeSpec? pipe});
 
 final _numFmt = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\-]'))];
 const _numKb = TextInputType.numberWithOptions(decimal: true, signed: true);
@@ -298,6 +300,7 @@ class _ElementForm extends StatefulWidget {
 
 class _ElementFormState extends State<_ElementForm> {
   late final El e = widget.el;
+  late final _pipe = widget.spec.copy();
   final _len = TextEditingController();
   late final _name = TextEditingController(text: e.name);
   late final _k = TextEditingController(text: e.k == 0 ? '' : _trim(e.k));
@@ -380,7 +383,74 @@ class _ElementFormState extends State<_ElementForm> {
         }
       }
     }
-    Navigator.pop(context, (action: action, el: e));
+    final pipe = !widget.isNew && e.type == 'pipe' && !sameSpec(_pipe, widget.spec) ? _pipe : null;
+    Navigator.pop(context, (action: action, el: e, pipe: pipe));
+  }
+
+  /// Eklenmiş elemanı aynı yerde başka bir cinsle ([group]: valve | check | other) ya da
+  /// türle (elbow | tee) değiştirir. Kaydedilene kadar projeye yazılmaz.
+  Future<void> _swap(String group) async {
+    if (group == 'elbow' || group == 'tee') {
+      setState(() => convertEl(e, group, series: widget.spec.series, dir: widget.dir));
+      return;
+    }
+    final pick = await showFitPicker(context, group, StoreScope.read(context).recentFits,
+        series: widget.spec.series, dMm: widget.spec.idMm, swap: true);
+    if (pick == null || !mounted) return;
+    setState(() {
+      _error = null;
+      final snap = pick.user == null ? null : snapshotOf(pick.user!);
+      if (snap == null && pick.id != 'custom') {
+        swapFit(e, pick.id);
+        return;
+      }
+      if (e.type == 'custom' && e.rec == null && snap == null) return; // zaten elle girilen kayıp
+      convertEl(e..type = '', 'custom', series: widget.spec.series, dir: widget.dir);
+      if (snap != null) setElFitting(e, snap, widget.spec.idMm);
+      _name.text = _k.text = _dh.text = _dh0 = '';
+    });
+  }
+
+  /// "Cinsini değiştir" ve "Türünü değiştir" düğmeleri.
+  Widget _swapRow(T t) {
+    final group = switch (e.type) {
+      'fit' => fitById(e.fit).group,
+      'custom' => const ['valve', 'check'].contains(e.rec?['group']) ? e.rec!['group'] as String : 'other',
+      _ => e.type,
+    };
+    final fitting = e.type == 'fit' || e.type == 'custom';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(spacing: 8, runSpacing: 8, children: [
+        if (fitting)
+          OutlinedButton.icon(
+              key: const ValueKey('swap-kind'),
+              onPressed: () => _swap(group),
+              icon: const Icon(Icons.swap_horiz),
+              label: Text(t('Cinsini değiştir', 'Change kind'))),
+        MenuAnchor(
+          menuChildren: [
+            for (final (id, name) in [
+              ('elbow', t('Dirsek', 'Elbow')),
+              ('tee', t('Te', 'Tee')),
+              ('valve', t('Vana', 'Valve')),
+              ('check', t('Çekvalf', 'Check valve')),
+              ('other', t('Diğer ekipman', 'Other equipment')),
+            ])
+              if (id != group)
+                MenuItemButton(
+                    key: ValueKey('swap-$id'),
+                    onPressed: () => _swap(id),
+                    child: Text(name, style: const TextStyle(fontSize: 16))),
+          ],
+          builder: (context, menu, _) => OutlinedButton.icon(
+              key: const ValueKey('swap-type'),
+              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+              icon: const Icon(Icons.arrow_drop_down),
+              label: Text(t('Türünü değiştir', 'Change type'))),
+        ),
+      ]),
+    );
   }
 
   @override
@@ -389,13 +459,13 @@ class _ElementFormState extends State<_ElementForm> {
     final cs = Theme.of(context).colorScheme;
     final isNew = widget.isNew;
     final body = <Widget>[];
-    final glyph = IsoSpec.el(e, spec: widget.spec);
+    final glyph = IsoSpec.el(e, spec: e.type == 'pipe' ? _pipe : widget.spec);
 
     switch (e.type) {
       case 'pipe':
         body.addAll([
           _Header(t('Boru', 'Pipe'),
-              '${widget.spec.label(t.isTr)} · ${dirLabel(t, _dirCode(widget.dir))}', glyph),
+              '${_pipe.label(t.isTr)} · ${dirLabel(t, _dirCode(widget.dir))}', glyph),
           NumField(_len, t('Uzunluk', 'Length'),
               suffix: _u.sym('length'), autofocus: isNew, onSubmitted: (_) => _done()),
           const SizedBox(height: 12),
@@ -404,6 +474,15 @@ class _ElementFormState extends State<_ElementForm> {
             _len.text = FrictionUnits.plain(v);
             if (isNew) _done();
           }),
+          if (!isNew) ...[
+            SectionTitle(t('Malzeme ve çap', 'Material and size')),
+            SpecPicker(_pipe, onChanged: () => setState(() {})),
+            const SizedBox(height: 8),
+            Text(
+                t('Yalnız bu boru değişir. Çapı ya da malzemesi farklı kalan komşusuyla arasına redüksiyon girer, kaybı hesaba katılır.',
+                    'Only this pipe changes. A reducer goes in where a neighbour keeps another size or material, and its loss counts.'),
+                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+          ],
         ]);
       case 'elbow':
         body.addAll([
@@ -556,7 +635,7 @@ class _ElementFormState extends State<_ElementForm> {
             _Chips<String>(d.specs, e.variant, (v) => v,
                 (v) => setState(() => e.variant = e.variant == v ? '' : v)),
           ],
-          if (d.group != 'other' || d.sym == 'strainer' || d.sym == 'meter') ...[
+          if (hasPressureClass(d)) ...[
             SectionTitle(t('Basınç sınıfı', 'Pressure class')),
             _Chips<String>(pressureClasses, e.pn, (v) => v,
                 (v) => setState(() => e.pn = e.pn == v ? '' : v)),
@@ -613,6 +692,7 @@ class _ElementFormState extends State<_ElementForm> {
               style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
         ]);
     }
+    if (!isNew && e.type != 'pipe' && e.type != 'reducer') body.insert(1, _swapRow(t));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -675,7 +755,7 @@ void setElFitting(El e, Map<String, dynamic> snap, double dMm) {
 /// Ekipman seçici: son kullanılanlar üstte, ardından kullanıcının kendi elemanları.
 /// [dMm] verilirse kullanıcı elemanlarının K'sı o iç çapa göre yazılır.
 Future<FitPick?> showFitPicker(BuildContext context, String group, List<String> recents,
-    {String series = 'steel_sch40', double? dMm}) async {
+    {String series = 'steel_sch40', double? dMm, bool swap = false}) async {
   if (!UserDb.instance.loaded) await UserDb.instance.load();
   if (!context.mounted) return null;
   final t = T.of(context);
@@ -736,7 +816,7 @@ Future<FitPick?> showFitPicker(BuildContext context, String group, List<String> 
             return Wrap(spacing: 8, runSpacing: 8, children: [for (final f in cards) f(w)]);
           });
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _Header(title, t('Dokun ve ekle', 'Tap to add')),
+        _Header(title, swap ? t('Dokun ve değiştir', 'Tap to replace') : t('Dokun ve ekle', 'Tap to add')),
         if (recent.isNotEmpty) ...[
           SectionTitle(t('Son kullanılan', 'Recent')),
           Wrap(spacing: 8, runSpacing: 8, children: [

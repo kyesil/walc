@@ -11,6 +11,7 @@ import '../../ui/common.dart';
 import '../../ui/export.dart';
 import '../../ui/image_copy.dart';
 import '../../ui/module_scaffold.dart';
+import '../../ui/pill_nav.dart';
 import '../../ui/unit_field.dart';
 import '../../ui/xlsx_kit.dart';
 import '../tank/tank_data.dart';
@@ -149,23 +150,14 @@ class _ChannelPageState extends State<ChannelPage> {
           ],
         ),
       ],
-      bottom: NavigationBar(
-        selectedIndex: const ['channel', 'pipe', 'weir'].indexOf(st.tab),
-        onDestinationSelected: (i) =>
+      bottom: PillNav(
+        index: const ['channel', 'pipe', 'weir'].indexOf(st.tab),
+        onTap: (i) =>
             _ch(() => st.tab = const ['channel', 'pipe', 'weir'][i]),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.water_outlined),
-            label: t('Kanal', 'Channel'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.circle_outlined),
-            label: t('Kısmi dolu boru', 'Part-full pipe'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.waves),
-            label: t('Savak', 'Weir'),
-          ),
+        items: [
+          (icon: Icons.water_outlined, selected: null, label: t('Kanal', 'Channel')),
+          (icon: Icons.circle_outlined, selected: null, label: t('Kısmi dolu boru', 'Part-full pipe')),
+          (icon: Icons.waves, selected: null, label: t('Savak', 'Weir')),
         ],
       ),
       inputs: [

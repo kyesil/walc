@@ -2,24 +2,18 @@
 // engine run (tools/data.mjs). tools/build.mjs writes site/index.html (English) and site/tr/index.html
 // (Turkish): one static page per language, so both can be indexed. Edit here, never in the output.
 import { logo } from './logo.mjs';
-import { readFileSync } from 'node:fs';
 import { BANDS, band, drawNetwork, num } from '../assets/demo/view.js';
 import { DEMANDS, M_TO_BAR, MAINS, SPEEDS } from '../assets/demo/model.js';
 
 const esc = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-/** the app's own friction-factor function, read from its source file so the page shows what runs */
-function sourceCode() {
-  const all = readFileSync(new URL('../../app/lib/core/hydraulics.dart', import.meta.url), 'utf8').split(/\r?\n/);
-  const from = all.findIndex((l) => l.startsWith('double frictionFactor('));
-  const to = all.indexOf('}', from);
-  if (from < 0 || to < 0) throw new Error('frictionFactor not found in app/lib/core/hydraulics.dart');
-  return all.slice(from, to + 1).filter((l, i, a) => l || a[i + 1]).map((l, i) => {
-    const html = esc(l).replace(/\b(double|if|for|var|final|const|return|break)\b|\b(frictionFactor|turb|_log10)(?=\()|\b(\d[\d.e-]*)/g,
-      (m, k, f, x) => `<span class="${k ? 'k' : f ? 'f' : 'n'}">${m}</span>`);
-    return `<span class="ui-code__ln" data-n="${from + i + 1}">${html || ' '}</span>`;
-  }).join('\n');
-}
+/** the marks on the link badges: the app's own icon, the two stores, GitHub */
+const MARKS = {
+  web: '<img src="/favicon.svg" width="28" height="28" alt="">',
+  ios: '<svg viewBox="0.633 -0.481 21.623 25.012" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>',
+  play: '<svg viewBox="0 0 256 283" aria-hidden="true"><path fill="#EA4335" d="M119.553141,134.916362 L1.0599006,259.060547 C3.75619448,268.616998 10.7182836,276.3906 19.9208658,280.119977 C29.1234481,283.849353 39.5331235,283.115716 48.121672,278.132484 L181.448642,202.197919 L119.553141,134.916362 Z"/><path fill="#FBBC04" d="M239.370822,113.813616 L181.71353,80.7909097 L116.815965,137.741834 L181.978418,202.021326 L239.19423,169.351804 C249.525723,163.942452 256,153.24465 256,141.58271 C256,129.92077 249.525723,119.222968 239.19423,113.813616 L239.370822,113.813616 Z"/><path fill="#4285F4" d="M1.0599006,23.4868015 C0.343633396,26.134699 -0.0127538816,28.8670014 -9.94374397e-15,31.6100341 L-9.94374397e-15,250.937314 C0.00751268399,253.679042 0.363556675,256.408712 1.0599006,259.060547 L123.614758,138.095018 L1.0599006,23.4868015 Z"/><path fill="#34A853" d="M120.436101,141.273674 L181.71353,80.7909097 L48.5631521,4.50316009 C43.5539929,1.56944036 37.8568091,0.0156629668 32.0517989,0 C17.6444261,-0.0284873284 4.97836875,9.53420553 1.0599006,23.3985055 L120.436101,141.273674 Z"/></svg>',
+  github: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>',
+};
 
 /** pipe sizes: outside diameter in mm (EN 10255), for the drawing to scale */
 const OUTSIDE = { 50: 60.3, 65: 76.1, 80: 88.9, 100: 114.3 };
@@ -41,8 +35,6 @@ export function page(d, head, lang = 'en') {
   const APP = '/app/', SRC = 'https://github.com/kyesil/walc';
   const IOS = `https://apps.apple.com/${lang === 'tr' ? 'tr/' : ''}app/walculator/id6849903152`;
   const PLAY = `https://play.google.com/store/apps/details?id=dev.yesil.walc${lang === 'tr' ? '&amp;hl=tr' : ''}`;
-  const ios = (en, tr, cls = 'link') => t('a', `class="${cls}" href="${IOS}" rel="noopener"`, en, tr);
-  const play = (en, tr, cls = 'link') => t('a', `class="${cls}" href="${PLAY}" rel="noopener"`, en, tr);
 
   /** one screenshot, light and dark, in the page's language */
   const shot = (name, w, h, alt, altTr, extra = '') => `<picture>
@@ -65,6 +57,11 @@ export function page(d, head, lang = 'en') {
   const arrow = '<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
   const open = (cls) => `<a class="btn btn--primary${cls}" href="${APP}">${t('span', '', 'Open the app', 'Uygulamayı aç')}${cls.includes('xl') ? arrow : ''}</a>`;
 
+  /** a link badge: mark, small line, name */
+  const badge = (mark, href, en, tr, name, nameTr = name) => `<a class="badge" href="${href}"${href.startsWith('http') ? ' rel="noopener"' : ''}>${MARKS[mark]}<span class="badge__t">${t('span', 'class="badge__s"', en, tr)} ${t('span', 'class="badge__n"', name, nameTr)}</span></a>`;
+  const stores = `${badge('ios', IOS, 'Download on the', 'İndirin:', 'App Store')}
+        ${badge('play', PLAY, 'Get it on', 'İndirin:', 'Google Play')}`;
+
   const b = d.base;
   const base = {
     duty: `${n(b.pumpQ * 3.6, 1)[lang === 'tr' ? 1 : 0]} m³/h, ${n(b.pumpH, 1)[lang === 'tr' ? 1 : 0]} m`,
@@ -75,8 +72,8 @@ export function page(d, head, lang = 'en') {
 
   const tabs = [
     ['friction', 'Friction', 'Sürtünme',
-      'Build a line piece by piece. The app draws it in 3D, adds up pipe and fitting losses, and lists changes with the head each one saves. Screen, drawing and report use the units you set.',
-      'Hattı parça parça kurun. Uygulama hattı üç boyutlu çizer, boru ve ekipman kayıplarını toplar, her değişikliğin kaç metre kazandırdığını yazar. Ekran, çizim ve rapor seçtiğiniz birimleri kullanır.',
+      'Build a line piece by piece. The app draws it in 3D, adds up pipe and fitting losses, and lists changes with the head each one saves. A tee can continue from both outlets, and each end gets its own flow and pressure.',
+      'Hattı parça parça kurun. Uygulama hattı üç boyutlu çizer, boru ve ekipman kayıplarını toplar, her değişikliğin kaç metre kazandırdığını yazar. Te\'nin iki çıkışından da devam edebilir, her ucun debisini ve basıncını ayrı görürsünüz.',
       'A booster line in 3D with its part list, required pump head and suggestions', 'Bir hidrofor hattı: üç boyutlu çizim, parça listesi, gereken basma yüksekliği ve öneriler'],
     ['network', 'Network', 'Şebeke',
       'Draw pipes, pumps, valves, tanks and four orifice types in plan or isometric view. EPANET solves them for one moment or a whole day. INP files open and save.',
@@ -157,7 +154,7 @@ export function page(d, head, lang = 'en') {
     line: ['friction', [566, 560], [388, 122]], net: ['network', [600, 460], [308, 156]], pump: ['pump', [544, 500], [544, 102]],
   };
   const cards = [
-    ['report', 'PDF, Excel and CSV reports', 'PDF, Excel ve CSV raporlar', 'Inputs, results, drawing and suggestions, with your company logo.', 'Girdiler, sonuçlar, çizim ve öneriler, şirket logonuzla.', 520, 460, 'A report page with the 3D drawing and the suggestions', 'Üç boyutlu çizim ve önerilerle bir rapor sayfası'],
+    ['report', 'PDF, Excel and CSV reports', 'PDF, Excel ve CSV raporlar', 'Inputs, results, drawing, material list and suggestions, with your company logo.', 'Girdiler, sonuçlar, çizim, malzeme listesi ve öneriler, şirket logonuzla.', 520, 460, 'A report page with the 3D drawing and the suggestions', 'Üç boyutlu çizim ve önerilerle bir rapor sayfası'],
     ['db', '66 fluids, 1,848 pipe sizes', '66 akışkan, 1.848 boru ölçüsü', 'With 146 fittings and valves. Add your own records beside them.', 'Yanında 146 bağlantı elemanı ve vana. Kendi kayıtlarınızı da ekleyebilirsiniz.', 440, 460, 'The fluid database', 'Akışkan veritabanı'],
     ['convert', 'A converter for 24 quantities', '24 büyüklük için birim çevirici', 'Type a value or a sum such as 3*25.4 and read every unit at once.', 'Bir değer veya 3*25,4 gibi bir işlem yazın, bütün birimleri bir arada okuyun.', 620, 460, 'The unit converter on pressure', 'Basınç için birim çevirici'],
   ];
@@ -225,7 +222,10 @@ ${head(lang)}
           <div class="ly-piece hp-result">${piece(`hero-${k}-result`, ...r, '', i ? ' loading="lazy"' : '')}</div>
         </div>`).join('\n        ')}
       </div>
-      <div class="span-3 start-10 hero__cta">${open('')}<p class="hero__stores">${t('span', '', 'Also on ', 'Telefonda: ')}${ios('App Store', 'App Store')}${t('span', '', ' and ', ' ve ')}${play('Google Play', 'Google Play')}</p></div>
+      <div class="span-3 start-10 hero__cta"><div class="badges">
+        ${badge('web', APP, 'Open in the browser', 'Tarayıcıda açın', 'Web app', 'Web uygulaması')}
+        ${stores}
+      </div></div>
     </div></div>
   </section>
 
@@ -313,6 +313,29 @@ ${head(lang)}
     </div>
   </section>
 
+  <section class="section" id="drawing" style="--hm: 2" aria-labelledby="drawing-h">
+    <div class="wrap grid grid--top">
+      <div class="span-4">
+        <div class="section-head">
+          ${t('h2', 'id="drawing-h"', 'Isometric drawing with a material list', 'Malzeme listeli izometrik çizim')}
+          ${t('p', '', 'Set the drawing view to Technical and the line you calculated becomes a single-line isometric.', 'Çizim görünümünü Teknik yapın, hesapladığınız hat tek çizgili bir izometriye dönüşsün.')}
+        </div>
+        <ul class="rows">
+          <li>${t('span', 'class="rows__name"', 'On the drawing', 'Çizimde')}${t('p', '', 'Pipe lengths, part symbols and a north arrow. Elevation, flow and size at each end.', 'Boru boyları, vana ve ekipman sembolleri, kuzey oku, her uçta kot, debi ve çap.')}</li>
+          <li>${t('span', 'class="rows__name"', 'In the list', 'Listede')}${t('p', '', 'Total pipe length and part counts by size, under the numbers used on the drawing. Flanges, bolts and gaskets are not counted.', 'Çapa göre toplam boru boyu ve parça adetleri, çizimdeki numaralarla. Flanş, cıvata ve conta sayılmaz.')}</li>
+          <li>${t('span', 'class="rows__name"', 'To hand over', 'Teslim için')}${t('p', '', 'A PNG sheet with a title block, or a section of the PDF report. The list also goes to Excel. The drawing is not to scale.', 'Başlık alanı olan PNG pafta veya PDF raporun bir bölümü. Liste Excel\'e de aktarılır. Çizim ölçeksizdir.')}</li>
+          <li>${t('span', 'class="rows__name"', 'Where', 'Nerede')}${t('p', '', 'In the browser now. The phone apps get it with their next update.', 'Şimdi tarayıcıda. Telefon uygulamalarına sonraki güncellemeyle gelir.')}</li>
+        </ul>
+      </div>
+      <div class="span-8 start-5 sheet">
+        <picture>
+          <source media="(max-width: 639px)" srcset="assets/screens/drawing-phone-${lang}-light.webp" width="740" height="${pick(2130, 2096)}">
+          <img src="assets/screens/drawing-desk-${lang}-light.webp" width="1300" height="1436" ${at('alt', 'A technical isometric of a pipe line with a tee branch, its dimensions, numbered material list and title block', 'Te ile ayrılan bir boru hattının teknik izometrisi: ölçüler, numaralı malzeme listesi ve başlık alanı')} loading="lazy">
+        </picture>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="tools" style="--hm: 2" aria-labelledby="tools-h">
     <div class="wrap">
       <div class="section-head">
@@ -387,7 +410,7 @@ ${head(lang)}
     </div>
   </section>
 
-  <section class="section" id="source" style="--hm: 2" aria-labelledby="source-h">
+  <section class="section" id="source" aria-labelledby="source-h">
     <div class="wrap grid grid--top">
       <div class="span-5">
         <div class="section-head">
@@ -396,17 +419,13 @@ ${head(lang)}
         </div>
         <div class="btn-row">
           ${t('a', 'class="btn btn--primary" href="/donate?from=site"', 'Support the project', 'Projeye destek ol')}
-          ${t('a', `class="btn btn--secondary" href="${SRC}"`, 'See the source', 'Kaynak koduna bak')}
+          ${badge('github', SRC, 'Source code on', 'Kaynak kodu', 'GitHub')}
         </div>
         <p class="src__report">${t('a', `class="link" href="${SRC}/issues"`, 'Report a problem on GitHub', 'GitHub\'da sorun bildirin')}</p>
       </div>
       <div class="span-7 start-6 src">
-        <div class="ui ui-panel ui-code" role="img" ${at('aria-label', 'The friction factor function from the source code of the app', 'Uygulamanın kaynak kodundan sürtünme katsayısı fonksiyonu')}>
-          <div class="ui-code__tabs"><span class="ui-code__tab is-on">hydraulics.dart</span></div>
-          <pre class="ui-code__pre"><code>${sourceCode()}</code></pre>
-        </div>
         <ul class="rows">
-          <li>${t('span', 'class="rows__name"', 'Where it runs', 'Nerede çalışır')}${t('span', 'class="rows__value"', 'Browser, iPhone, iPad, Android', 'Tarayıcı, iPhone, iPad, Android')}<p>${ios('App Store', 'App Store')}${t('span', '', ' for iPhone and iPad, ', ': iPhone ve iPad; ')}${play('Google Play', 'Google Play')}${t('span', '', ' for Android phones and tablets.', ': Android telefon ve tablet.')}</p></li>
+          <li>${t('span', 'class="rows__name"', 'Where it runs', 'Nerede çalışır')}${t('span', 'class="rows__value"', 'Browser, iPhone, iPad, Android', 'Tarayıcı, iPhone, iPad, Android')}${t('p', '', 'App Store for iPhone and iPad, Google Play for Android phones and tablets.', 'iPhone ve iPad için App Store, Android telefon ve tablet için Google Play.')}</li>
           <li>${t('span', 'class="rows__name"', 'Offline', 'Çevrimdışı')}${t('span', 'class="rows__value"', 'Yes, once installed', 'Evet, kurulduktan sonra')}</li>
           <li>${t('span', 'class="rows__name"', 'Your data', 'Verileriniz')}${t('span', 'class="rows__value"', 'On your device', 'Cihazınızda')}${t('p', '', 'No ads and no trackers. An account is optional, for sharing projects with a team.', 'Reklam ve izleme kodu yok. Hesap isteğe bağlıdır, projeleri ekiple paylaşmak içindir.')}</li>
         </ul>
@@ -423,7 +442,7 @@ ${head(lang)}
         ${t('p', '', 'It runs in the browser and on phones, free, with no account.', 'Tarayıcıda ve telefonda çalışır, ücretsizdir, hesap açmanız gerekmez.')}
       </div>
       ${open(' btn--xl btn--wide')}
-      <div class="btn-row closing__stores">${ios('Download on the App Store', 'App Store\'dan indirin', 'btn btn--secondary')}${play('Get it on Google Play', 'Google Play\'den indirin', 'btn btn--secondary')}</div>
+      <div class="badges closing__stores">${stores}</div>
     </div>
     <div class="closing__links">
       <div class="grid">

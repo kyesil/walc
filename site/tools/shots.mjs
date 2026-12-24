@@ -51,7 +51,7 @@ mkdirSync(out, { recursive: true });
 const run = promisify(execFile);
 const webp = ['-c:v', 'libwebp', '-quality', '84', '-compression_level', '6'];
 // phone screens at 740 px: twice their width on a phone
-const jobs = pngs.filter((f) => !/^(report|db|convert|tank)-/.test(f)).map((f) => [f, f.replace('.png', '.webp'), f.includes('-phone-') ? ['-vf', 'scale=740:-2'] : []]);
+const jobs = pngs.filter((f) => !/^(report|db|convert|tank)-/.test(f)).map((f) => [f, f.replace('.png', '.webp'), f.includes('-phone-') ? ['-vf', 'scale=740:-2'] : f.startsWith('drawing-') ? ['-vf', 'scale=1300:-2'] : []]);
 // the hero's phone screen on a desktop (-m) and on a phone (-s)
 for (const f of pngs.filter((x) => /^(friction|network|pump)-phone-/.test(x))) {
   jobs.push([f, f.replace('.png', '-m.webp'), ['-vf', 'scale=520:-2']], [f, f.replace('.png', '-s.webp'), ['-vf', 'scale=300:-2']]);

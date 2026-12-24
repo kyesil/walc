@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/advisor.dart';
 import '../core/catalog.dart';
 import '../core/friction_limits.dart';
+import '../core/edit_ops.dart';
 import '../core/hydraulics.dart';
 import '../core/model.dart';
 import '../core/profile.dart';
@@ -15,6 +16,7 @@ import 'project_widgets.dart';
 import 'friction_units.dart';
 import 'friction_widgets.dart';
 import 'iso_shapes.dart';
+import 'iso_bom.dart';
 import 'iso_view.dart';
 import 'report_page.dart';
 import 'sheets.dart';
@@ -184,33 +186,82 @@ class _EditorPageState extends State<EditorPage> {
     final res = await showElementSheet(context,
         el: draft, isNew: false, spec: row.spec, dir: row.dirIn, flowUnit: p.flowUnit, qIn: row.qIn);
     if (res == null || !mounted) return;
-    if (res.action == 'delete' && res.el.side.isNotEmpty && !await _confirmBranchDelete(res.el)) return;
+    final old = list[idx];
+    final typed = res.el.type != old.type; // tür değişti
+    if (res.el.side.isNotEmpty &&
+        (res.action == 'delete' || typed && res.el.type != 'tee') &&
+        !await _confirmBranchDelete(res.el, replace: res.action != 'delete')) {
+      return;
+    }
+    if (!mounted) return;
+    final before = calculate(p);
+    final lost0 = {for (final e in lostTurns(before)) e.id};
     _snapshot(p);
-    switch (res.action) {
-      case 'delete':
-        list.removeAt(idx);
-        _sel = idx > 0 ? list[idx - 1].id : null;
-      case 'duplicate':
-        final c = res.el.copy();
-        list[idx] = res.el;
-        list.insert(idx + 1, c);
+    var reducers = 0;
+    if (res.action == 'delete') {
+      list.removeAt(idx);
+      _sel = idx > 0 ? list[idx - 1].id : null;
+    } else {
+      // yalnız türüne ait alanlar kalır (ör. dirsek olan te'nin kolu düşer)
+      final next = list[idx] = El.fromJson(res.el.toJson());
+      if (res.pipe != null) reducers = setPipeSpec(p, next.id, res.pipe!);
+      if (typed) keepSizeAfter(p, next.id, row.specOut);
+      if (next.type == 'fit' && next.fit != old.fit) StoreScope.read(context).rememberFit(next.fit);
+      if (res.action == 'duplicate') {
+        final c = next.copy();
+        list.insert(p.locate(next.id)!.$2 + 1, c);
         _sel = c.id;
-      case 'side':
-        list[idx] = res.el;
-        _side = true;
-      default:
-        list[idx] = res.el;
+      }
+      _side = res.action == 'side';
     }
     _changed(p);
+    _afterEdit(p, before, lost0, res.pipe, reducers);
   }
 
-  Future<bool> _confirmBranchDelete(El tee) async {
+  /// Düzenlemenin yan etkisi: yönü geçersiz kalan dirsek/te'ler ya da eklenen redüksiyonlar.
+  void _afterEdit(Project p, CalcResult before, Set<String> lost0, PipeSpec? pipe, int reducers) {
+    final t = T.of(context);
+    final r = calculate(p);
+    final lost = [for (final e in lostTurns(r)) if (!lost0.contains(e.id)) e];
+    if (lost.isEmpty && pipe == null) return;
+    final u = FrictionUnits(settingsOf(context));
+    final n = lost.length;
+    final text = n > 0
+        ? t(
+            n == 1
+                ? 'Bir dirsek ya da te artık hattı döndürmüyor: yönü gelen hatla aynı doğrultuda kaldı.'
+                : '$n dirsek ya da te artık hattı döndürmüyor: yönleri gelen hatla aynı doğrultuda kaldı.',
+            n == 1
+                ? 'One elbow or tee no longer turns the line: its direction is now in line with the pipe.'
+                : '$n elbows or tees no longer turn the line: their directions are now in line with the pipe.')
+        : [
+            '${t('Boru', 'Pipe')} ${pipe!.short}',
+            if (reducers > 0) t('$reducers redüksiyon eklendi', reducers == 1 ? '1 reducer added' : '$reducers reducers added'),
+            if (reducers < 0) t('${-reducers} redüksiyon kalktı', reducers == -1 ? '1 reducer removed' : '${-reducers} reducers removed'),
+            'Hm ${u.n(t, 'head', before.hTotal)} → ${u.nu(t, 'head', r.hTotal)}',
+          ].join(' · ');
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: Duration(seconds: n > 0 ? 8 : 5),
+        persist: false,
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 100),
+        content: Text(text),
+        action: n > 0
+            ? SnackBarAction(label: t('Yön seç', 'Set direction'), onPressed: () => _edit(p, lost.first))
+            : SnackBarAction(label: t('Geri al', 'Undo'), onPressed: () => _undoLast(p)),
+      ));
+  }
+
+  Future<bool> _confirmBranchDelete(El tee, {bool replace = false}) async {
     final t = T.of(context);
     final n = walkEls(tee.side).length;
     return await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: Text(t('Te ve kolu silinsin mi?', 'Delete the tee and its branch?')),
+            title: Text(replace
+                ? t('Te\'nin kolu silinsin mi?', 'Delete the branch of the tee?')
+                : t('Te ve kolu silinsin mi?', 'Delete the tee and its branch?')),
             content: Text(t('Te\'nin diğer çıkışına bağlı $n eleman da silinir. Geri al ile geri getirebilirsiniz.',
                 'The $n elements on its other outlet are deleted too. Undo brings them back.')),
             actions: [
@@ -360,6 +411,21 @@ class _EditorPageState extends State<EditorPage> {
                 onTap: () => showIsoViewSheet(context, view, (v) => _setView(p, v, canEdit)),
               ),
             ),
+            if (view.technical)
+              Positioned(
+                left: 8,
+                top: 62,
+                child: Material(
+                  color: cs.surfaceContainerLowest.withValues(alpha: 0.95),
+                  shape: CircleBorder(side: BorderSide(color: cs.outlineVariant)),
+                  child: IconButton(
+                    tooltip: t('Malzeme listesi', 'Material list'),
+                    onPressed: () =>
+                        showBomSheet(context, buildBom(t, r, FrictionUnits.of(settingsOf(context), p))),
+                    icon: Icon(Icons.format_list_numbered, size: 22, color: cs.primary),
+                  ),
+                ),
+              ),
           ]);
     Widget resultBar({bool adviceButton = true}) => _ResultBar(
           p: p,

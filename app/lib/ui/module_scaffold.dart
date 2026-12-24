@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/model.dart';
 import 'common.dart';
+import 'pill_nav.dart';
 import 'project_widgets.dart';
 
 /// Ekran genişlik sınıfları (ORTAK UX: telefon < 700, tablet ≥ 700, geniş ≥ 1100).
@@ -50,6 +51,7 @@ class ModuleScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final floating = bottom is PillNav; // içerik yüzen sekme çubuğunun altından kayar
     return Scaffold(
       appBar: AppBar(
         titleSpacing: project == null ? null : 0,
@@ -65,11 +67,14 @@ class ModuleScaffold extends StatelessWidget {
       ),
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: bottom,
+      extendBody: floating,
       body: SafeArea(
+        bottom: !floating,
         child: LayoutBuilder(builder: (context, c) {
           final wide = c.maxWidth >= wideBreakpoint && results.isNotEmpty;
           Widget col(List<Widget> children) => ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                padding: EdgeInsets.fromLTRB(
+                    16, 8, 16, floating ? MediaQuery.paddingOf(context).bottom + 24 : 96),
                 children: children,
               );
           final body = wide

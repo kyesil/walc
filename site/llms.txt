@@ -14,6 +14,8 @@
 ## Methods
 
 - Friction loss: Darcy-Weisbach; Colebrook-White friction factor in turbulent flow
+- Tee branches: a flow is entered for each branch end; head follows the end that needs the most
+- Drawing: 3D view or technical isometric with dimensions, elevations and a material list (not to scale)
 - Water networks: EPANET 2.3.5, single period or 24 hours, INP import and export
 - Pump: duty point, efficiency, NPSH, power
 - Single pipe: solves pressure drop, flow, diameter or length

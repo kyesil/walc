@@ -20,6 +20,7 @@ import 'common.dart';
 import 'export.dart';
 import 'friction_units.dart';
 import 'friction_widgets.dart';
+import 'iso_bom.dart';
 import 'iso_view.dart';
 import 'pdf_kit.dart';
 import 'unit_field.dart' show settingsOf;
@@ -328,6 +329,7 @@ class ReportPage extends StatefulWidget {
 
 class _ReportPageState extends State<ReportPage> {
   final _isoKey = GlobalKey();
+  final _sheetKey = GlobalKey(); // teknik çizim paftası (çizim + malzeme listesi + başlık alanı)
   bool _busy = false;
   double? _step; // hat profili istasyon aralığı (yalnız bu rapor için)
 
@@ -397,24 +399,21 @@ class _ReportPageState extends State<ReportPage> {
     final stations =
         p.els.isEmpty ? const <Station>[] : lossProfile(r, step: step, p1Bar: p.p1Bar, pumpHead: ph);
     final grade = gradeLines(r, p1Bar: p.p1Bar, pumpHead: ph);
-    // rapor çizimi her zaman renk ölçekli (seçim yoksa hız)
-    final isoView = fv.copyWith(show: fv.show == 'none' ? 'v' : fv.show);
+    // rapor çizimi renk ölçekli (seçim yoksa hız); teknik izometri siyah beyaz kalır
+    final tech = fv.technical;
+    final isoView = fv.copyWith(show: fv.show == 'none' && !tech ? 'v' : fv.show);
     final (adv, trig) = reportAdvice(p, r, settings: vs);
     final u = FrictionUnits.of(vs, p);
 
-    final isoCard = p.els.isEmpty
-        ? const SizedBox.shrink()
-        : Stack(children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: RepaintBoundary(
+    final bom = buildBom(t, r, u);
+    final drawing = RepaintBoundary(
                 key: _isoKey,
                 // Baskıya uygun olması için her zaman açık zemin
                 child: Theme(
                   data: light,
                   child: Builder(
                     builder: (context) => Container(
-                      height: 340,
+                      height: tech ? 460 : 340,
                       color: Colors.white,
                       child: IsoView(
                           result: r,
@@ -424,13 +423,24 @@ class _ReportPageState extends State<ReportPage> {
                     ),
                   ),
                 ),
-              ),
+              );
+    final isoCard = p.els.isEmpty
+        ? const SizedBox.shrink()
+        : Stack(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: tech
+                  ? RepaintBoundary(
+                      key: _sheetKey,
+                      child: Theme(data: light, child: _DrawingSheet(p: p, bom: bom, options: vs.report, drawing: drawing)),
+                    )
+                  : drawing,
             ),
             Positioned(
               right: 8,
               top: 8,
               child: IsoCopyButton(
-                  boundaryKey: _isoKey,
+                  boundaryKey: tech ? _sheetKey : _isoKey,
                   fileName: '${p.name}_${t('izometri', 'isometric')}',
                   background: Colors.white),
             ),
@@ -570,6 +580,10 @@ class _ReportPageState extends State<ReportPage> {
             if (p.els.isNotEmpty) ...[
               SectionTitle(t('İzometri (ölçeksiz)', 'Isometric (not to scale)')),
               isoCard,
+              if (!tech && bom.items.isNotEmpty) ...[
+                SectionTitle(t('Malzeme listesi', 'Material list')),
+                Card(child: Padding(padding: const EdgeInsets.all(8), child: BomView(bom))),
+              ],
               if (linesTable != null) ...[
                 SectionTitle(t('Kollar', 'Branches')),
                 Card(child: linesTable),
@@ -673,6 +687,65 @@ class _ReportPageState extends State<ReportPage> {
 
 // ------------------------------------------------------------------ xlsx --
 
+/// Teknik çizim paftası: çizim, malzeme listesi ve başlık alanı. Görüntü olarak kopyalanan alan budur.
+class _DrawingSheet extends StatelessWidget {
+  final Project p;
+  final Bom bom;
+  final ReportOptions options;
+  final Widget drawing;
+  const _DrawingSheet({required this.p, required this.bom, required this.options, required this.drawing});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = T.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final edge = BorderSide(color: cs.onSurface, width: 1);
+    final logo = reportLogoBytes(options);
+    Widget field(String k, String v) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(k, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+            Text(v, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: cs.onSurface)),
+          ],
+        );
+    return Material(
+      color: Colors.white,
+      child: Container(
+        decoration: BoxDecoration(border: Border.fromBorderSide(edge)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          drawing,
+          Container(
+            decoration: BoxDecoration(border: Border(top: edge)),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: BomView(bom),
+          ),
+          Container(
+            decoration: BoxDecoration(border: Border(top: edge)),
+            padding: const EdgeInsets.all(12),
+            child: Wrap(spacing: 28, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (logo != null)
+                Image.memory(logo, height: 34, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+              if (options.company.isNotEmpty) field(t('Firma', 'Company'), options.company),
+              field(t('Proje', 'Project'), p.name),
+              field(t('Çizim', 'Drawing'), t('Boru izometrisi', 'Piping isometric')),
+              if (options.author.isNotEmpty) field(t('Hazırlayan', 'Prepared by'), options.author),
+              field(t('Tarih', 'Date'), PdfKit.dateText(DateTime.now()).split(' ').first),
+              field(t('Ölçek', 'Scale'), t('Ölçeksiz', 'Not to scale')),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Text(
+                '${t('Ölçüler boru boyudur, ekipman boyu dahil değildir. Kotlar hat başına göredir.', 'Dimensions are pipe lengths without fittings. Elevations are relative to the line start.')} ${bomNote(t)}',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Sheets of the friction report workbook: summary, pipe segments, fittings and
 /// the loss profile. Numbers are `num` cells in the settings' units (named in the
 /// header text or the unit column); pressures follow the gauge / absolute
@@ -685,6 +758,7 @@ List<XlsxSheet> buildReportSheets(
   final role = lineRoleOf(p);
   final rows = breakdownRows(t, r, u);
   final branches = lineSummary(t, p, r, u);
+  final bom = buildBom(t, r, u);
 
   List<Object?> q(String label, String quantity, double v) =>
       [label, u.v(quantity, v), u.sym(quantity)];
@@ -819,6 +893,7 @@ List<XlsxSheet> buildReportSheets(
     XlsxSheet(t('Borular', 'Segments'), rows: segments),
     XlsxSheet(t('Ekipmanlar', 'Fittings'), rows: fittings),
     XlsxSheet(t('Hat profili', 'Line profile'), rows: profile),
+    if (bom.items.isNotEmpty) XlsxSheet(t('Malzeme listesi', 'Material list'), rows: bomTable(t, bom)),
   ];
 }
 
@@ -872,6 +947,8 @@ List<ReportSection> frictionPdfSections(
   const slate = PdfColor.fromInt(0xFF64748B);
 
   final branches = lineSummary(t, p, r, u);
+  final bom = buildBom(t, r, u);
+  final technical = FrictionView.of(p).technical;
   pw.Widget? profileChart;
   if (grade.length >= 2) {
     var lo = double.infinity, hi = -double.infinity;
@@ -974,7 +1051,27 @@ List<ReportSection> frictionPdfSections(
       ReportSection(
         id: 'f.iso',
         title: t('İzometri (ölçeksiz)', 'Isometric (not to scale)'),
-        build: (k) => [k.imageBlock(isoPng, height: 250)],
+        build: (k) => [k.imageBlock(isoPng, height: technical ? 340 : 250)],
+      ),
+    if (bom.items.isNotEmpty)
+      ReportSection(
+        id: 'f.bom',
+        title: t('Malzeme listesi', 'Material list'),
+        build: (k) {
+          final rows = bomTable(t, bom, text: true);
+          return [
+            k.dataTable(
+              headers: [for (final h in rows.first) '$h'],
+              rows: [
+                for (final row in rows.skip(1)) [for (final c in row) '$c']
+              ],
+              numeric: const {1},
+              flex: const {0: 0.6, 1: 1.1, 2: 1.4, 3: 3.4, 4: 2.4, 5: 1.4},
+            ),
+            pw.SizedBox(height: 4),
+            line(bomNote(t), size: 8, color: pdfGrey),
+          ];
+        },
       ),
     if (branches.isNotEmpty)
       ReportSection(
