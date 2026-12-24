@@ -13,8 +13,18 @@
 .hp-result { left: 8%; top: 80%; width: 42%; }
 .ly-collage .hp-result > picture > img { height: auto; }
 .hp-result picture { height: auto; }
-/* link badges: web app, the two stores, GitHub. Dark in both themes, as the store marks expect */
-.badges { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+/* link badges: our own for the web app and GitHub, the official files for the two stores, all one
+   height (--bh). Google's file holds clear space round the badge (41 of 250 in English): it is cut off here,
+   and the gap keeps the quarter height both stores ask for */
+.badges { --bh: 52px; display: flex; flex-wrap: wrap; gap: calc(var(--bh) / 4); align-items: center; }
+.badges .badge { height: var(--bh); }
+.store { display: block; height: var(--bh); border-radius: 8px; }
+.store > img { display: block; width: auto; max-width: none; height: 100%; }
+.store--play { overflow: hidden; aspect-ratio: 564 / 168; }
+.store--play > img { height: calc(var(--bh) * 250 / 168); margin: calc(var(--bh) * -41 / 168) 0 0 calc(var(--bh) * -41 / 168); }
+/* the Turkish file: badge 646 x 192, no space at the sides, 29 above */
+:lang(tr) .store--play { aspect-ratio: 646 / 192; }
+:lang(tr) .store--play > img { height: calc(var(--bh) * 250 / 192); margin: calc(var(--bh) * -29 / 192) 0 0; }
 .badge {
   display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 18px 0 14px; box-sizing: border-box;
   border: 1px solid #a6a6a6; border-radius: 10px; background: #000; color: #fff; text-decoration: none; white-space: nowrap;
@@ -27,14 +37,13 @@
 .badge__t { display: grid; gap: 3px; text-align: left; }
 .badge__s { font: 400 12px/1 var(--font-text); }
 .badge__n { font: 600 19px/1.05 var(--font-text); letter-spacing: -0.01em; }
-.hero__cta .badges { flex-direction: column; align-items: stretch; width: 216px; }
+.hero__cta .badges { flex-direction: column; align-items: flex-start; }
 .closing__stores { margin-top: calc(var(--s-3) * -1); }
-@media (min-width: 640px) and (max-width: 1023px) { .hero__cta .badges { flex-direction: row; width: auto; } }
+@media (min-width: 640px) and (max-width: 1023px) { .hero__cta .badges { flex-direction: row; } }
 @media (max-width: 639px) {
-  .hero__cta .badges, .closing__stores { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .hero__cta .badge:first-child { grid-column: 1 / -1; justify-content: center; }
-  .badges .badge { padding-inline: 12px 8px; gap: 10px; min-width: 0; }
-  .badges .badge__n { font-size: 17px; }
+  /* the two store badges share one row: their widths are 3.79 (Turkish) and 3.36 heights */
+  .hero__cta .badges, .closing__stores { --bh: min(48px, (100vw - 48px) / 7.42); flex-direction: row; width: 100%; }
+  .hero__cta .badge { flex: 1 0 100%; height: 52px; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .badge { transition: none; } }
 @media (max-width: 639px) {
