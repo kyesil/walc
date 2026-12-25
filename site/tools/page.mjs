@@ -323,7 +323,6 @@ ${head(lang)}
           <li>${t('span', 'class="rows__name"', 'On the drawing', 'Çizimde')}${t('p', '', 'Pipe lengths, part symbols and a north arrow. Elevation, flow and size at each end.', 'Boru boyları, vana ve ekipman sembolleri, kuzey oku, her uçta kot, debi ve çap.')}</li>
           <li>${t('span', 'class="rows__name"', 'In the list', 'Listede')}${t('p', '', 'Total pipe length and part counts by size, under the numbers used on the drawing. Flanges, bolts and gaskets are not counted.', 'Çapa göre toplam boru boyu ve parça adetleri, çizimdeki numaralarla. Flanş, cıvata ve conta sayılmaz.')}</li>
           <li>${t('span', 'class="rows__name"', 'To hand over', 'Teslim için')}${t('p', '', 'A PNG sheet with a title block, or a section of the PDF report. The list also goes to Excel. The drawing is not to scale.', 'Başlık alanı olan PNG pafta veya PDF raporun bir bölümü. Liste Excel\'e de aktarılır. Çizim ölçeksizdir.')}</li>
-          <li>${t('span', 'class="rows__name"', 'Where', 'Nerede')}${t('p', '', 'In the browser now. The phone apps get it with their next update.', 'Şimdi tarayıcıda. Telefon uygulamalarına sonraki güncellemeyle gelir.')}</li>
         </ul>
       </div>
       <div class="span-8 start-5 sheet">
