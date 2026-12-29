@@ -178,6 +178,30 @@
     </div></div>
   </section>
 
+  <section class="section" id="film" aria-labelledby="film-h">
+    <div class="wrap grid grid--top film">
+      <div class="span-5">
+        <div class="section-head">
+          <h2 id="film-h">Bir dakikada Walculator</h2>
+          <p>Bir hidrofor hattı parça parça kuruluyor, ardından şebeke ve pompa hesabı geliyor. Video müziklidir, konuşma yoktur.</p>
+        </div>
+        <ul class="film__list">
+          <li><button type="button" class="film__ch" data-at="0"><span class="film__time">0:00</span>Sürtünme kaybı</button></li>
+          <li><button type="button" class="film__ch" data-at="18"><span class="film__time">0:18</span>Çapı büyütmenin kazancı</button></li>
+          <li><button type="button" class="film__ch" data-at="24"><span class="film__time">0:24</span>Boru şebekesi</button></li>
+          <li><button type="button" class="film__ch" data-at="31.5"><span class="film__time">0:31</span>Pompa ve yıllık enerji</button></li>
+          <li><button type="button" class="film__ch" data-at="40"><span class="film__time">0:40</span>Boru, akışkan ve vana verileri</button></li>
+          <li><button type="button" class="film__ch" data-at="45"><span class="film__time">0:45</span>EPANET ile karşılaştırma</button></li>
+        </ul>
+        <p class="film__credits"><a href="/assets/film/credits.txt">Müzik ve ses künyesi</a></p>
+      </div>
+      <div class="span-6 start-7 film__stage">
+        <div class="film__frame"><video class="film__video" controls playsinline preload="none" width="720" height="1280" poster="/assets/film/poster.webp" src="/assets/film/walculator-tr.mp4" aria-label="Walculator tanıtım videosu, 1 dakika"></video>
+        <button type="button" class="film__play" aria-label="Videoyu oynat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" fill="currentColor"/></svg></button></div>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="demo" style="--hm: 2" data-engine="/app/epanet/" aria-labelledby="demo-h">
     <div class="wrap">
       <div class="section-head">
@@ -622,5 +646,6 @@
 <script type="module" src="/assets/motion/motion.js"></script>
 <script type="module" src="/assets/layout/layout.js"></script>
 <script type="module" src="/assets/demo/demo.js"></script>
+<script src="/assets/demo/film.js" defer></script>
 </body>
 </html>

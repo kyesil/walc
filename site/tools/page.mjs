@@ -34,6 +34,29 @@ export function page(d, head, lang = 'en') {
   const IOS = `https://apps.apple.com/${lang === 'tr' ? 'tr/' : ''}app/walculator/id6849903152`;
   const PLAY = `https://play.google.com/store/apps/details?id=dev.yesil.walc${lang === 'tr' ? '&amp;hl=tr' : ''}`;
 
+  /** the film: its on-screen text is Turkish, so only the Turkish page has it */
+  const chapters = [[0, '0:00', 'Sürtünme kaybı'], [18, '0:18', 'Çapı büyütmenin kazancı'], [24, '0:24', 'Boru şebekesi'], [31.5, '0:31', 'Pompa ve yıllık enerji'], [40, '0:40', 'Boru, akışkan ve vana verileri'], [45, '0:45', 'EPANET ile karşılaştırma']];
+  const film = lang !== 'tr' ? '' : `
+  <section class="section" id="film" aria-labelledby="film-h">
+    <div class="wrap grid grid--top film">
+      <div class="span-5">
+        <div class="section-head">
+          <h2 id="film-h">Bir dakikada Walculator</h2>
+          <p>Bir hidrofor hattı parça parça kuruluyor, ardından şebeke ve pompa hesabı geliyor. Video müziklidir, konuşma yoktur.</p>
+        </div>
+        <ul class="film__list">
+          ${chapters.map(([at, time, name]) => `<li><button type="button" class="film__ch" data-at="${at}"><span class="film__time">${time}</span>${name}</button></li>`).join('\n          ')}
+        </ul>
+        <p class="film__credits"><a href="assets/film/credits.txt">Müzik ve ses künyesi</a></p>
+      </div>
+      <div class="span-6 start-7 film__stage">
+        <div class="film__frame"><video class="film__video" controls playsinline preload="none" width="720" height="1280" poster="assets/film/poster.webp" src="assets/film/walculator-tr.mp4" aria-label="Walculator tanıtım videosu, 1 dakika"></video>
+        <button type="button" class="film__play" aria-label="Videoyu oynat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" fill="currentColor"/></svg></button></div>
+      </div>
+    </div>
+  </section>
+`;
+
   /** one screenshot, light and dark, in the page's language */
   const shot = (name, w, h, alt, altTr, extra = '') => `<picture>
               <source media="(prefers-color-scheme: dark)" srcset="assets/screens/${name}-${lang}-${name === 'card-report' ? 'light' : 'dark'}.webp">
@@ -227,7 +250,7 @@ ${head(lang)}
       </div></div>
     </div></div>
   </section>
-
+${film}
   <section class="section" id="demo" style="--hm: 2" data-engine="/app/epanet/" aria-labelledby="demo-h">
     <div class="wrap">
       <div class="section-head">
@@ -464,11 +487,11 @@ ${head(lang)}
 <script type="module" src="assets/system.js"></script>
 <script type="module" src="assets/motion/motion.js"></script>
 <script type="module" src="assets/layout/layout.js"></script>
-<script type="module" src="assets/demo/demo.js"></script>
+<script type="module" src="assets/demo/demo.js"></script>${film && '\n<script src="assets/demo/film.js" defer></script>'}
 </body>
 </html>
 `;
   // a number keeps its unit on its line; tags, styles and scripts are left alone
   // root-relative files: the same markup is served from / and /tr/
-  return html.replace(/(src|href|srcset)="assets\//g, '$1="/assets/').replace(/(?<=\d) (?=(?:kWh|kW|m\/s|m³\/h|bar|mm|km|ms|m|%)(?![\p{L}\d]))/gu, '\u00a0');
+  return html.replace(/(src|href|srcset|poster)="assets\//g, '$1="/assets/').replace(/(?<=\d) (?=(?:kWh|kW|m\/s|m³\/h|bar|mm|km|ms|m|%)(?![\p{L}\d]))/gu, '\u00a0');
 }

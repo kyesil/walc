@@ -52,6 +52,43 @@
   .hp-result { left: 8%; top: 83%; width: 44%; }
 }
 
+/* ---------------------------------------------------------------- film (Turkish page) */
+.film__stage { display: flex; justify-content: flex-end; }
+.film__frame { position: relative; }
+.film__play { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 0; border-radius: 50%; background: var(--action); color: var(--action-ink); cursor: pointer; transition: transform var(--dur) var(--ease); }
+.film__play[hidden] { display: none; }
+.film__play svg { width: 36px; height: 36px; }
+.film__play:hover { transform: scale(1.05); }
+.film__play:active { transform: scale(.97); }
+.film__play:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .film__play { transition: none; } }
+.film__video { display: block; width: auto; height: min(708px, 100svh - var(--padt) - var(--padb)); min-height: 480px; aspect-ratio: 9 / 16; border-radius: var(--r-lg); background: #0b1730; object-fit: cover; }
+.film__video:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.film__list > li { border-bottom: 1px solid var(--line); }
+.film__ch { display: flex; gap: var(--s-4); align-items: baseline; width: 100%; min-height: 48px; padding: 12px 0; border: 0; background: none; color: var(--ink); font: 500 var(--t-body)/1.5 var(--font-text); text-align: left; cursor: pointer; transition: color var(--dur) var(--ease); }
+.film__time { flex: none; min-width: 2.6em; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; transition: color var(--dur) var(--ease); }
+.film__ch:hover, .film__ch[aria-current], .film__ch:is(:hover, [aria-current]) .film__time { color: var(--action); }
+.film__ch:active { transform: translateY(1px); }
+.film__ch:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; border-radius: 4px; }
+.film__credits { margin-top: var(--s-4); font-size: var(--t-small); }
+.film__credits a { display: inline-block; padding-block: 12px; color: var(--muted); }
+@media (max-width: 1023px) {
+  .film__frame { width: 100%; }
+  .film__video { width: 100%; height: auto; min-height: 0; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .film.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .film.grid > * { grid-column: auto; }
+}
+@media (max-width: 639px) {
+  /* heading, film, then the chapters */
+  .film.grid { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .film > .span-5 { display: contents; }
+  .film__stage { order: 1; }
+  .film__list { order: 2; margin-top: var(--s-4); }
+  .film__credits { order: 3; }
+}
+
 /* ---------------------------------------------------------------- demo */
 #demo .section-head { margin-bottom: var(--s-5); }
 #demo .section-head p { max-width: 68ch; }
